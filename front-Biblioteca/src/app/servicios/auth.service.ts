@@ -28,6 +28,7 @@ export class AuthService {
   registro(datos: {
     nombre: string;
     apellido: string;
+    dni: string;
     email: string;
     clave: string;
   }) {

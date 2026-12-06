@@ -15,7 +15,7 @@
   </div>
   <div class="stats" aria-label="Resumen del catálogo">
     <div>
-      <strong>{{ libros.length }}</strong><span>Títulos</span>
+      <strong>{{ titulos }}</strong><span>Títulos</span>
     </div>
     <div>
       <strong>{{ disponibles }}</strong><span>Ejemplares disponibles</span>
@@ -31,9 +31,9 @@
         <path d="m13 13 4 4" /></svg
       ><input
         aria-label="Buscar libros"
-        placeholder="Buscar por título, autor o categoría"
+        placeholder="Buscar por título, autor, categoría o ISBN"
         [value]="busqueda"
-        (input)="busqueda = $any($event.target).value; filtrar()"
+        (input)="buscar($any($event.target).value)"
     /></label>
     <select
       aria-label="Filtrar disponibilidad"
@@ -116,13 +116,23 @@
                 ><button (click)="borrar(libro)">Eliminar</button>
               </div>
             } @else {
-              <button class="details-action" (click)="seleccionado = libro">Ver ficha y préstamo →</button>
+              <button class="details-action" (click)="abrir(libro)">
+                {{ libro.disponible ? 'Ver ficha y préstamo →' : 'Ver ficha y reservar →' }}
+              </button>
             }
           </div>
         </article>
       }
     </div>
-  } @else if (!libros.length) {
+    <app-paginador
+      [pagina]="pagina"
+      [totalPaginas]="totalPaginas"
+      [total]="total"
+      [tamano]="tamano"
+      etiqueta="libros"
+      (cambiar)="irAPagina($event)"
+    />
+  } @else if (!titulos) {
     <div class="empty empty-collection">
       <div class="empty-cover" aria-hidden="true">
         <span class="cover-mark">B<span>.</span></span
@@ -164,10 +174,18 @@
           <div><dt>ISBN</dt><dd>{{ seleccionado.isbn || 'Sin registrar' }}</dd></div>
           <div><dt>Disponibilidad</dt><dd>{{ seleccionado.ejemplaresDisponibles }} de {{ seleccionado.ejemplaresTotales }} ejemplares disponibles</dd></div>
         </dl>
+        @if (error) { <p class="notice error dialog-notice">{{ error }}</p> }
         @if (seleccionado.disponible) {
-          <label class="due-date">Fecha prevista de devolución<input type="date" [min]="fechaEstimada" [value]="fechaEstimada" (input)="fechaEstimada = $any($event.target).value" /></label>
+          <label class="due-date">Fecha prevista de devolución<input type="date" [min]="hoy" [max]="maxFecha" [value]="fechaEstimada" (input)="fechaEstimada = $any($event.target).value" /></label>
+          @if (reglas) {
+            <p class="date-hint">Plazo máximo: {{ reglas.plazoMaximoDias }} días (hasta el {{ maxFecha }}). Pasada la fecha se cobra una multa por día de retraso.</p>
+          }
           <button class="borrow" [disabled]="solicitando" (click)="solicitarPrestamo()">{{ solicitando ? 'Registrando…' : 'Solicitar préstamo →' }}</button>
-        } @else { <p class="unavailable-note">Este ejemplar no está disponible en este momento.</p> }
+        } @else {
+          <p class="unavailable-note">No hay ejemplares disponibles en este momento.</p>
+          <p class="date-hint">Reserva el libro y te apartaremos el próximo ejemplar que se devuelva@if (reglas) { durante {{ reglas.diasRetencionReserva }} días}.</p>
+          <button class="reserve" [disabled]="solicitando" (click)="reservar()">{{ solicitando ? 'Reservando…' : 'Reservar y entrar en la lista de espera' }}</button>
+        }
       </div>
     </section>
   </div>

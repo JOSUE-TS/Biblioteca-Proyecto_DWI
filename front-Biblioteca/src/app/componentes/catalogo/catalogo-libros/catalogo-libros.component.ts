@@ -1,33 +1,55 @@
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
 import { AuthService } from '../../../servicios/auth.service';
-import { Categoria, Libro } from '../../../modelos/modelos';
+import { fechaLocal, mensajeError } from '../../../servicios/utilidades';
+import { Categoria, Libro, Reglas, ResumenCatalogo } from '../../../modelos/modelos';
+import { PaginadorComponent } from '../../compartidos/paginador.component';
 
 @Component({
   selector: 'app-catalogo-libros',
-  imports: [RouterLink],
+  imports: [RouterLink, PaginadorComponent],
   templateUrl: './catalogo-libros.component.html',
   styleUrl: './catalogo-libros.component.scss',
 })
-export class CatalogoLibrosComponent implements OnInit {
+export class CatalogoLibrosComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly auth = inject(AuthService);
-  libros: Libro[] = [];
-  categorias: Categoria[] = [];
+
+  /** Libros de la página actual (el filtrado y la paginación se hacen en el servidor). */
   filtrados: Libro[] = [];
+  categorias: Categoria[] = [];
+  resumen: ResumenCatalogo | null = null;
+  reglas: Reglas | null = null;
   busqueda = '';
   filtro = 'todos';
   categoriaFiltro = 'todas';
+  pagina = 0;
+  readonly tamano = 12;
+  total = 0;
+  totalPaginas = 0;
+  private temporizador?: ReturnType<typeof setTimeout>;
+
   cargando = true;
   error = '';
   mensaje = '';
   seleccionado: Libro | null = null;
-  fechaEstimada = this.fechaMasDias(14);
+  readonly hoy = fechaLocal();
+  maxFecha = fechaLocal(14);
+  fechaEstimada = fechaLocal(14);
   solicitando = false;
-  get disponibles(): number { return this.libros.reduce((s, l) => s + (l.ejemplaresDisponibles ?? (l.disponible ? 1 : 0)), 0); }
-  get ocupados(): number { return this.libros.reduce((s, l) => s + (l.ejemplaresTotales ?? 1) - (l.ejemplaresDisponibles ?? (l.disponible ? 1 : 0)), 0); }
+
+  get disponibles(): number {
+    return this.resumen?.disponibles ?? 0;
+  }
+  get ocupados(): number {
+    return this.resumen?.enPrestamo ?? 0;
+  }
+  get titulos(): number {
+    return this.resumen?.titulos ?? 0;
+  }
+
   ngOnInit(): void {
     this.cargar();
     this.api.categorias().subscribe({
@@ -36,49 +58,95 @@ export class CatalogoLibrosComponent implements OnInit {
         this.cdr.markForCheck();
       },
     });
-  }
-  cargar(): void {
-    this.cargando = true;
-    this.api.libros().subscribe({
-      next: (d) => {
-        this.libros = d;
-        this.filtrar();
-        this.cargando = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.error = 'No se pudo cargar el catálogo. Verifica que el servidor esté activo.';
-        this.cargando = false;
+    this.api.reglas().subscribe({
+      next: (r) => {
+        this.reglas = r;
+        this.maxFecha = fechaLocal(r.plazoMaximoDias);
+        this.fechaEstimada = this.maxFecha;
         this.cdr.markForCheck();
       },
     });
   }
-  filtrar(): void {
-    const q = this.busqueda.trim().toLocaleLowerCase();
-    this.filtrados = this.libros.filter(
-      (l) =>
-        (this.filtro === 'todos' ||
-          (this.filtro === 'disponibles' ? l.disponible : !l.disponible)) &&
-        (this.categoriaFiltro === 'todas' ||
-          String(l.categoria?.id ?? '') === this.categoriaFiltro) &&
-        (!q ||
-          `${l.titulo} ${l.autor} ${l.categoria?.nombre ?? ''}`.toLocaleLowerCase().includes(q)),
-    );
+
+  ngOnDestroy(): void {
+    clearTimeout(this.temporizador);
   }
+
+  cargar(): void {
+    this.cargando = true;
+    this.api
+      .librosPagina({
+        q: this.busqueda,
+        estado: this.filtro,
+        categoriaId: this.categoriaFiltro === 'todas' ? null : Number(this.categoriaFiltro),
+        pagina: this.pagina,
+        tamano: this.tamano,
+      })
+      .subscribe({
+        next: (p) => {
+          this.filtrados = p.contenido;
+          this.total = p.total;
+          this.totalPaginas = p.totalPaginas;
+          this.pagina = p.pagina;
+          this.cargando = false;
+          this.cdr.markForCheck();
+        },
+        error: (e) => {
+          this.error = mensajeError(e, 'No se pudo cargar el catálogo. Verifica que el servidor esté activo.');
+          this.cargando = false;
+          this.cdr.markForCheck();
+        },
+      });
+    this.api.resumenCatalogo().subscribe({
+      next: (r) => {
+        this.resumen = r;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  /** Búsqueda con espera corta para no consultar al servidor en cada tecla. */
+  buscar(texto: string): void {
+    this.busqueda = texto;
+    clearTimeout(this.temporizador);
+    this.temporizador = setTimeout(() => this.filtrar(), 300);
+  }
+
+  filtrar(): void {
+    this.pagina = 0;
+    this.cargar();
+  }
+
+  irAPagina(p: number): void {
+    this.pagina = p;
+    this.cargar();
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   borrar(libro: Libro): void {
     if (!confirm(`¿Eliminar “${libro.titulo}”?`)) return;
+    this.error = '';
+    this.mensaje = '';
     this.api.borrarLibro(libro.id).subscribe({
       next: () => {
         this.mensaje = 'Libro eliminado.';
-        this.cdr.markForCheck();
+        if (this.filtrados.length === 1 && this.pagina > 0) this.pagina--;
         this.cargar();
       },
-      error: () => {
-        this.error = 'No se pudo eliminar. Puede estar asociado a un préstamo.';
+      error: (e) => {
+        this.error = mensajeError(e, 'No se pudo eliminar el libro.');
         this.cdr.markForCheck();
       },
     });
   }
+
+  abrir(libro: Libro): void {
+    this.error = '';
+    this.mensaje = '';
+    this.fechaEstimada = this.maxFecha;
+    this.seleccionado = libro;
+  }
+
   iniciales(titulo: string): string {
     return titulo
       .split(' ')
@@ -92,27 +160,45 @@ export class CatalogoLibrosComponent implements OnInit {
     return this.api.urlPortada(portadaUrl);
   }
 
-  private fechaMasDias(dias: number): string {
-    const fecha = new Date();
-    fecha.setDate(fecha.getDate() + dias);
-    fecha.setMinutes(fecha.getMinutes() - fecha.getTimezoneOffset());
-    return fecha.toISOString().slice(0, 10);
-  }
-
   solicitarPrestamo(): void {
     if (!this.seleccionado || !this.seleccionado.disponible || this.solicitando) return;
+    if (this.fechaEstimada < this.hoy || this.fechaEstimada > this.maxFecha) {
+      this.error = `Elige una fecha de devolución entre hoy y el ${this.maxFecha}.`;
+      return;
+    }
     this.solicitando = true;
     this.error = '';
+    const titulo = this.seleccionado.titulo;
     this.api.solicitarPrestamo({ libroId: this.seleccionado.id, fechaEstimada: this.fechaEstimada }).subscribe({
       next: () => {
-        this.mensaje = `Préstamo de “${this.seleccionado?.titulo}” registrado.`;
+        this.mensaje = `Préstamo de “${titulo}” registrado. Devuélvelo antes del ${this.fechaEstimada}.`;
         this.seleccionado = null;
         this.solicitando = false;
         this.cargar();
         this.cdr.markForCheck();
       },
       error: (e) => {
-        this.error = e.status === 400 ? 'Este ejemplar ya no está disponible o la fecha no es válida.' : 'No se pudo solicitar el préstamo.';
+        this.error = mensajeError(e, 'No se pudo solicitar el préstamo.');
+        this.solicitando = false;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  reservar(): void {
+    if (!this.seleccionado || this.solicitando) return;
+    this.solicitando = true;
+    this.error = '';
+    const titulo = this.seleccionado.titulo;
+    this.api.reservar(this.seleccionado.id).subscribe({
+      next: (r) => {
+        this.mensaje = `Reservaste “${titulo}”. Estás en el puesto ${r.posicion ?? 1} de la lista de espera; te apartaremos un ejemplar cuando se devuelva.`;
+        this.seleccionado = null;
+        this.solicitando = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.error = mensajeError(e, 'No se pudo registrar la reserva.');
         this.solicitando = false;
         this.cdr.markForCheck();
       },

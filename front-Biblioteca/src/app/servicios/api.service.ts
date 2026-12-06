@@ -1,14 +1,45 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Categoria, Libro, Prestamo, Usuario } from '../modelos/modelos';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import {
+  Categoria,
+  Libro,
+  Pagina,
+  Perfil,
+  Prestamo,
+  Reglas,
+  Reporte,
+  Reserva,
+  ResumenCatalogo,
+  Usuario,
+} from '../modelos/modelos';
 type LibroPayload = Omit<Partial<Libro>, 'categoria'> & { categoria?: { id: number } | null };
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api';
+
+  // ---- Libros ----
   libros() {
     return this.http.get<Libro[]>(`${this.base}/libros`);
+  }
+  librosPagina(filtro: {
+    q?: string;
+    categoriaId?: number | null;
+    estado?: string;
+    pagina?: number;
+    tamano?: number;
+  }) {
+    let params = new HttpParams()
+      .set('q', filtro.q ?? '')
+      .set('estado', filtro.estado ?? 'todos')
+      .set('pagina', filtro.pagina ?? 0)
+      .set('tamano', filtro.tamano ?? 12);
+    if (filtro.categoriaId != null) params = params.set('categoriaId', filtro.categoriaId);
+    return this.http.get<Pagina<Libro>>(`${this.base}/libros/pagina`, { params });
+  }
+  resumenCatalogo() {
+    return this.http.get<ResumenCatalogo>(`${this.base}/libros/resumen`);
   }
   urlPortada(portadaUrl?: string | null): string | null {
     return portadaUrl ? `${this.base}${portadaUrl}` : null;
@@ -29,6 +60,8 @@ export class ApiService {
   borrarLibro(id: number) {
     return this.http.delete<void>(`${this.base}/libros/${id}`);
   }
+
+  // ---- Categorías ----
   categorias() {
     return this.http.get<Categoria[]>(`${this.base}/categorias`);
   }
@@ -40,17 +73,27 @@ export class ApiService {
   borrarCategoria(id: number) {
     return this.http.delete<void>(`${this.base}/categorias/${id}`);
   }
+
+  // ---- Préstamos ----
+  reglas() {
+    return this.http.get<Reglas>(`${this.base}/prestamos/reglas`);
+  }
   prestamos() {
     return this.http.get<Prestamo[]>(`${this.base}/prestamos`);
+  }
+  prestamosPagina(filtro: { q?: string; estado?: string; pagina?: number; tamano?: number }) {
+    const params = new HttpParams()
+      .set('q', filtro.q ?? '')
+      .set('estado', filtro.estado ?? 'TODOS')
+      .set('pagina', filtro.pagina ?? 0)
+      .set('tamano', filtro.tamano ?? 10);
+    return this.http.get<Pagina<Prestamo>>(`${this.base}/prestamos/pagina`, { params });
   }
   misPrestamos() {
     return this.http.get<Prestamo[]>(`${this.base}/prestamos/mios`);
   }
   solicitarPrestamo(data: { libroId: number; fechaEstimada: string; observacion?: string }) {
     return this.http.post<Prestamo>(`${this.base}/prestamos/solicitar`, data);
-  }
-  usuarios() {
-    return this.http.get<Usuario[]>(`${this.base}/usuarios`);
   }
   crearPrestamo(data: {
     libroId: number;
@@ -60,7 +103,64 @@ export class ApiService {
   }) {
     return this.http.post<Prestamo>(`${this.base}/prestamos`, data);
   }
+  actualizarPrestamo(id: number, data: { fechaEstimada: string; observacion?: string }) {
+    return this.http.put<Prestamo>(`${this.base}/prestamos/${id}`, data);
+  }
   devolver(id: number) {
     return this.http.put<Prestamo>(`${this.base}/prestamos/${id}/devolver`, {});
+  }
+  pagarMulta(id: number) {
+    return this.http.put<Prestamo>(`${this.base}/prestamos/${id}/pagar-multa`, {});
+  }
+  borrarPrestamo(id: number) {
+    return this.http.delete<void>(`${this.base}/prestamos/${id}`);
+  }
+
+  // ---- Reservas ----
+  reservas() {
+    return this.http.get<Reserva[]>(`${this.base}/reservas`);
+  }
+  misReservas() {
+    return this.http.get<Reserva[]>(`${this.base}/reservas/mias`);
+  }
+  reservar(libroId: number) {
+    return this.http.post<Reserva>(`${this.base}/reservas`, { libroId });
+  }
+  cancelarReserva(id: number) {
+    return this.http.put<Reserva>(`${this.base}/reservas/${id}/cancelar`, {});
+  }
+
+  // ---- Usuarios ----
+  usuarios() {
+    return this.http.get<Usuario[]>(`${this.base}/usuarios`);
+  }
+  usuariosPagina(filtro: { q?: string; pagina?: number; tamano?: number }) {
+    const params = new HttpParams()
+      .set('q', filtro.q ?? '')
+      .set('pagina', filtro.pagina ?? 0)
+      .set('tamano', filtro.tamano ?? 10);
+    return this.http.get<Pagina<Usuario>>(`${this.base}/usuarios/pagina`, { params });
+  }
+  guardarUsuario(usuario: Partial<Usuario> & { clave?: string }, id?: number) {
+    return id
+      ? this.http.put<Usuario>(`${this.base}/usuarios/${id}`, usuario)
+      : this.http.post<Usuario>(`${this.base}/usuarios`, usuario);
+  }
+  borrarUsuario(id: number) {
+    return this.http.delete<void>(`${this.base}/usuarios/${id}`);
+  }
+
+  // ---- Perfil y reportes ----
+  perfil() {
+    return this.http.get<Perfil>(`${this.base}/perfil`);
+  }
+  actualizarPerfil(datos: { nombre: string; apellido: string; dni?: string }) {
+    return this.http.put<Usuario>(`${this.base}/perfil`, datos);
+  }
+  cambiarClave(datos: { claveActual: string; claveNueva: string }) {
+    return this.http.put<{ mensaje: string }>(`${this.base}/perfil/clave`, datos);
+  }
+  reporte() {
+    return this.http.get<Reporte>(`${this.base}/reportes`);
   }
 }

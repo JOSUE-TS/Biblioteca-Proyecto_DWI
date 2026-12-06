@@ -1,8 +1,10 @@
 package com.example.biblioteca.controlador;
 
+import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.modelo.Usuario;
 import com.example.biblioteca.servicio.UsuarioServicio;
 import jakarta.validation.Valid;
+import java.security.Principal;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,14 +16,23 @@ public class UsuarioControlador {
 
     @GetMapping
     public List<Usuario> listar() { return servicio.listar(); }
+    @GetMapping("/pagina")
+    public Pagina<Usuario> pagina(@RequestParam(defaultValue = "") String q,
+                                  @RequestParam(defaultValue = "0") int pagina,
+                                  @RequestParam(defaultValue = "10") int tamano) {
+        return servicio.buscar(q, pagina, tamano);
+    }
+
     @GetMapping("/{id}")
     public Usuario obtener(@PathVariable Long id) { return servicio.obtener(id); }
     @PostMapping
     public Usuario crear(@Valid @RequestBody Usuario dato) { return servicio.crear(dato); }
     @PutMapping("/{id}")
-    public Usuario actualizar(@PathVariable Long id, @Valid @RequestBody Usuario dato) {
-        return servicio.actualizar(id, dato);
+    public Usuario actualizar(@PathVariable Long id, @Valid @RequestBody Usuario dato, Principal principal) {
+        return servicio.actualizar(id, dato, principal.getName());
     }
     @DeleteMapping("/{id}")
-    public void eliminar(@PathVariable Long id) { servicio.eliminar(id); }
+    public void eliminar(@PathVariable Long id, Principal principal) {
+        servicio.eliminar(id, principal.getName());
+    }
 }

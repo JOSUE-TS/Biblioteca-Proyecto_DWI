@@ -1,0 +1,145 @@
+<section class="user-page">
+  <a routerLink="/catalogo" class="user-back">← Volver al catálogo</a>
+  <header class="user-heading">
+    <div>
+      <h1>Usuarios</h1>
+      <p>Administra las cuentas de lectores y administradores de la biblioteca.</p>
+    </div>
+    <span class="user-count"
+      >{{ total }} {{ total === 1 ? 'usuario' : 'usuarios' }}</span
+    >
+  </header>
+
+  @if (mensaje) {
+    <p class="user-message success">{{ mensaje }}</p>
+  }
+  @if (error) {
+    <p class="user-message error">{{ error }}</p>
+  }
+
+  <div class="user-layout">
+    <form class="user-form" [formGroup]="form" (ngSubmit)="guardar()">
+      <h2>{{ editando ? 'Editar usuario' : 'Nuevo usuario' }}</h2>
+      <div class="user-form-grid">
+        <label
+          >Nombre *
+          <input formControlName="nombre" maxlength="80" autocomplete="off" />
+          @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+            <small>Escribe el nombre.</small>
+          }
+        </label>
+        <label
+          >Apellido *
+          <input formControlName="apellido" maxlength="80" autocomplete="off" />
+          @if (form.controls.apellido.touched && form.controls.apellido.invalid) {
+            <small>Escribe el apellido.</small>
+          }
+        </label>
+      </div>
+      <div class="user-form-grid">
+        <div class="user-code-field">
+          <span>Código</span>
+          @if (editando) {
+            <strong>{{ codigoActual }}</strong>
+          } @else {
+            <em>Automático</em>
+          }
+        </div>
+        <label
+          >Rol *
+          <select formControlName="rol">
+            <option value="LECTOR">Lector</option>
+            <option value="ADMIN">Administrador</option>
+          </select>
+          @if (form.controls.rol.disabled) {
+            <small class="hint-self">No puedes cambiar tu propio rol.</small>
+          }
+        </label>
+      </div>
+      <label
+        >DNI {{ form.controls.rol.value === 'ADMIN' ? '(opcional)' : '*' }}
+        <input formControlName="dni" inputmode="numeric" maxlength="8" placeholder="8 dígitos" autocomplete="off" />
+        @if (form.controls.dni.touched && form.controls.dni.invalid) {
+          <small>El DNI debe tener 8 dígitos.</small>
+        }
+      </label>
+      <label
+        >Correo *
+        <input formControlName="email" type="email" autocomplete="off" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <small>Escribe un correo válido.</small>
+        }
+      </label>
+      <label
+        >{{ editando ? 'Nueva contraseña (opcional)' : 'Contraseña *' }}
+        <input formControlName="clave" type="password" autocomplete="new-password" />
+        @if (form.controls.clave.touched && form.controls.clave.invalid) {
+          <small>Mínimo 8 caracteres.</small>
+        }
+      </label>
+      <div class="user-actions">
+        @if (editando) {
+          <button type="button" class="user-cancel" (click)="cancelarEdicion()">Cancelar</button>
+        }
+        <button type="submit" class="user-save" [disabled]="guardando">
+          {{ guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear usuario' }}
+        </button>
+      </div>
+    </form>
+
+    <section class="user-list" aria-label="Usuarios registrados">
+      <div class="user-list-head">
+        <h2>Registro de socios</h2>
+        <span>CUENTAS DE LA BIBLIOTECA</span>
+      </div>
+      <div class="user-filter">
+        <input
+          type="search"
+          placeholder="Buscar por nombre, DNI, correo o código"
+          aria-label="Buscar usuarios"
+          [value]="busqueda"
+          (input)="buscar($any($event.target).value)"
+        />
+      </div>
+      @if (cargando) {
+        <p class="user-empty">Cargando usuarios…</p>
+      } @else if (filtrados.length) {
+        @for (u of filtrados; track u.id) {
+          <article class="user-row">
+            <div>
+              <h3>{{ u.nombre }} {{ u.apellido }}{{ esYo(u) ? ' (tú)' : '' }}</h3>
+              <p>{{ u.email }}</p>
+              <div class="user-meta">
+                <span class="user-role" [class.admin]="u.rol === 'ADMIN'">{{ u.rol }}</span>
+                <span class="user-code">{{ u.codigo }}</span>
+                @if (u.dni) {
+                  <span class="user-code">DNI {{ u.dni }}</span>
+                } @else if (u.rol === 'LECTOR') {
+                  <span class="user-code missing-dni">Sin DNI</span>
+                }
+              </div>
+            </div>
+            <div class="user-row-actions">
+              <button type="button" (click)="editar(u)">Editar</button>
+              @if (!esYo(u)) {
+                <button type="button" (click)="borrar(u)">Eliminar</button>
+              }
+            </div>
+          </article>
+        }
+        <app-paginador
+          [pagina]="pagina"
+          [totalPaginas]="totalPaginas"
+          [total]="total"
+          [tamano]="tamano"
+          etiqueta="usuarios"
+          (cambiar)="irAPagina($event)"
+        />
+      } @else if (busqueda) {
+        <p class="user-empty">Ningún usuario coincide con la búsqueda.</p>
+      } @else {
+        <p class="user-empty">Aún no hay usuarios registrados.</p>
+      }
+    </section>
+  </div>
+</section>

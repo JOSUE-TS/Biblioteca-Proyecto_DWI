@@ -22,6 +22,7 @@ export class LoginComponent {
   cargando = false;
   error = '';
   readonly registrado = this.route.snapshot.queryParamMap.get('registrado') === '1';
+  readonly expirado = this.route.snapshot.queryParamMap.get('expirado') === '1';
   entrar(): void {
     this.error = '';
     if (this.form.invalid) {

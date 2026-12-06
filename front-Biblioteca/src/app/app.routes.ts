@@ -6,13 +6,17 @@ import { FormularioLibroComponent } from './componentes/libros/formulario-libro/
 import { GestionPrestamosComponent } from './componentes/prestamos/gestion-prestamos/gestion-prestamos.component';
 import { RegistroComponent } from './componentes/autenticacion/registro/registro.component';
 import { GestionCategoriasComponent } from './componentes/categorias/gestion-categorias/gestion-categorias.component';
+import { GestionUsuariosComponent } from './componentes/usuarios/gestion-usuarios/gestion-usuarios.component';
 import { MisPrestamosComponent } from './componentes/prestamos/mis-prestamos/mis-prestamos.component';
+import { ReportesComponent } from './componentes/reportes/reportes.component';
+import { PerfilComponent } from './componentes/perfil/perfil.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'registro', component: RegistroComponent },
   { path: 'catalogo', component: CatalogoLibrosComponent, canActivate: [guardSesion] },
   { path: 'mis-prestamos', component: MisPrestamosComponent, canActivate: [guardSesion] },
+  { path: 'perfil', component: PerfilComponent, canActivate: [guardSesion] },
   {
     path: 'libros/nuevo',
     component: FormularioLibroComponent,
@@ -31,6 +35,16 @@ export const routes: Routes = [
   {
     path: 'categorias',
     component: GestionCategoriasComponent,
+    canActivate: [guardSesion, guardAdmin],
+  },
+  {
+    path: 'reportes',
+    component: ReportesComponent,
+    canActivate: [guardSesion, guardAdmin],
+  },
+  {
+    path: 'usuarios',
+    component: GestionUsuariosComponent,
     canActivate: [guardSesion, guardAdmin],
   },
   { path: '', pathMatch: 'full', redirectTo: 'catalogo' },

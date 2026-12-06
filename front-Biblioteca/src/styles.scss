@@ -392,3 +392,32 @@ textarea {
 .details-action{margin-top:13px;padding:0;border:0;background:none;color:#a33620;font:600 9px 'DM Sans',sans-serif;cursor:pointer}
 .detail-backdrop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:#17211dcc}.detail-dialog{position:relative;display:grid;grid-template-columns:190px 1fr;gap:26px;width:min(680px,100%);padding:30px;background:#f8f7f2}.detail-close{position:absolute;top:8px;right:12px;border:0;background:none;font-size:25px;cursor:pointer}.detail-cover{min-height:260px;display:grid;place-items:center;background:#d7c9ad;color:#744132;font:48px 'Shippori Mincho',Georgia,serif}.detail-cover img{width:100%;height:100%;min-height:260px;object-fit:cover}.detail-copy h2{font:500 29px/1.15 'Shippori Mincho',Georgia,serif;margin:12px 0 5px}.detail-author{color:#686c66;font-size:12px}.detail-copy dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}.detail-copy dt{font-size:9px;color:#777;text-transform:uppercase}.detail-copy dd{font-size:11px;margin:5px 0}.due-date{display:grid;gap:7px;color:#5f635d;font-size:10px}.due-date input{height:36px;padding:0 9px;border:1px solid #d8d1c3}.borrow{margin-top:12px;padding:11px 14px;border:0;background:#a94730;color:white;cursor:pointer}.unavailable-note{color:#8b4836;font-size:11px}
 @media(max-width:560px){.detail-dialog{grid-template-columns:80px 1fr;gap:14px;padding:24px 16px}.detail-cover,.detail-cover img{min-height:125px}.detail-cover{font-size:27px}.detail-copy h2{font-size:23px;margin-top:8px}}
+
+/* ---- Paginación, filtros y estados compartidos ---- */
+.pager{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0 0;font-size:11px;color:#686c66}
+.pager-buttons{display:flex;gap:4px;align-items:center}
+.pager button{min-width:32px;height:32px;padding:0 9px;border:1px solid #d8d1c3;background:#fffdf7;color:#383e38;cursor:pointer;font-size:11px}
+.pager button:hover:not(:disabled){border-color:#a94730;color:#a94730}
+.pager button.active{background:#242a25;border-color:#242a25;color:#f8f8e8}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager-gap{padding:0 4px;color:#9a9a90}
+.filter-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.filter-bar input[type=search]{flex:1 1 240px;min-width:0;height:38px;padding:0 12px;border:1px solid #cfc7b7;background:#fffdf7;color:#242a25}
+.filter-tabs{display:flex;flex-wrap:wrap;gap:0;border:1px solid #cfc7b7}
+.filter-tabs button{border:0;border-right:1px solid #cfc7b7;background:#fffdf7;color:#555b53;padding:9px 13px;font-size:11px;cursor:pointer}
+.filter-tabs button:last-child{border-right:0}
+.filter-tabs button.active{background:#242a25;color:#f8f8e8}
+.status.overdue{background:#f6dfd8 !important;color:#8e2f1d !important;font-weight:600}
+.status.held{background:#e4ecf2 !important;color:#2f5168 !important}
+.fine{display:inline-block;font-size:10px;font-weight:600;color:#8e2f1d}
+.fine.paid{color:#4d6848;font-weight:500}
+.row-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.row-actions button{border:1px solid #cfc7b7;background:#fff;color:#4b554d;padding:6px 9px;font-size:10px;cursor:pointer}
+.row-actions button:hover{border-color:#a94730;color:#a94730}
+.row-actions button.danger{color:#9b4234}
+.account-alert{padding:13px 15px;margin:0 0 18px;border-left:3px solid #a94730;background:#f6e7e2;color:#6f2f22;font-size:12px;line-height:1.5}
+.account-alert.ok-note{border-left-color:#4d6848;background:#e8eee3;color:#38543d}
+.reserve{margin-top:12px;padding:11px 14px;border:1px solid #a94730;background:transparent;color:#a94730;cursor:pointer}
+.reserve:hover{background:#a94730;color:#fff}
+.reserve:disabled,.borrow:disabled{opacity:.55;cursor:default}
+.date-hint{font-size:10px;color:#777;margin-top:4px}

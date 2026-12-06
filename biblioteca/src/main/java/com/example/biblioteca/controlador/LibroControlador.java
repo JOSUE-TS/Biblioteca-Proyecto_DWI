@@ -1,5 +1,7 @@
 package com.example.biblioteca.controlador;
 
+import com.example.biblioteca.dto.Pagina;
+import com.example.biblioteca.dto.ResumenCatalogo;
 import com.example.biblioteca.modelo.Libro;
 import com.example.biblioteca.servicio.LibroServicio;
 import com.example.biblioteca.servicio.AlmacenPortadas;
@@ -21,6 +23,20 @@ public class LibroControlador {
 
     @GetMapping
     public List<Libro> listar() { return servicio.listar(); }
+    /** Catálogo paginado: q (título, autor, categoría o ISBN), categoriaId y estado. */
+    @GetMapping("/pagina")
+    public Pagina<Libro> pagina(@RequestParam(defaultValue = "") String q,
+                                @RequestParam(required = false) Long categoriaId,
+                                @RequestParam(defaultValue = "todos") String estado,
+                                @RequestParam(defaultValue = "0") int pagina,
+                                @RequestParam(defaultValue = "12") int tamano) {
+        return servicio.buscar(q, categoriaId, estado, pagina, tamano);
+    }
+
+    /** Totales del catálogo completo para las tarjetas de resumen. */
+    @GetMapping("/resumen")
+    public ResumenCatalogo resumen() { return servicio.resumen(); }
+
     @GetMapping("/{id}")
     public Libro obtener(@PathVariable Long id) { return servicio.obtener(id); }
     @PostMapping

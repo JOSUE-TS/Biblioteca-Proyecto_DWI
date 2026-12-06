@@ -16,9 +16,12 @@ public class Usuario {
     private String nombre;
     @NotBlank
     private String apellido;
-    @NotBlank
+    /** Lo genera el sistema al crear la cuenta (LEC-XXXXXXXX o ADM-XXXXXXXX) y no se edita. */
     @Column(unique = true)
     private String codigo;
+    /** Documento de identidad (8 dígitos). Único: una persona no puede tener dos cuentas. */
+    @Column(unique = true, length = 8)
+    private String dni;
     @Email
     @NotBlank
     @Column(unique = true, nullable = false)
@@ -38,6 +41,8 @@ public class Usuario {
     public void setApellido(String apellido) { this.apellido = apellido; }
     public String getCodigo() { return codigo; }
     public void setCodigo(String codigo) { this.codigo = codigo; }
+    public String getDni() { return dni; }
+    public void setDni(String dni) { this.dni = dni; }
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
     public String getClave() { return clave; }

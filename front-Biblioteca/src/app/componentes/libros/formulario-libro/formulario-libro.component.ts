@@ -5,6 +5,7 @@ import { ApiService } from '../../../servicios/api.service';
 import { Categoria } from '../../../modelos/modelos';
 import { of, switchMap, tap } from 'rxjs';
 
+import { mensajeError } from '../../../servicios/utilidades';
 @Component({
   selector: 'app-formulario-libro',
   imports: [ReactiveFormsModule, RouterLink],
@@ -107,7 +108,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
             ? 'El libro se guardó, pero no se pudo subir la portada. Inténtalo de nuevo editando el libro.'
             : e.status === 409
               ? 'Ese ISBN ya está registrado.'
-              : 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.';
+              : mensajeError(e, 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.');
           this.cdr.markForCheck();
         },
       });

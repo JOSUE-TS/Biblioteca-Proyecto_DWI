@@ -1,44 +1,157 @@
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
-import { Prestamo } from '../../../modelos/modelos';
+import { mensajeError, soles } from '../../../servicios/utilidades';
+import { Perfil, Prestamo, Reglas, Reserva } from '../../../modelos/modelos';
 
 @Component({
   selector: 'app-mis-prestamos',
   template: `
     <section class="page">
-      <header><div><span class="eyebrow">MI ACTIVIDAD</span><h1>Mis préstamos</h1>
-        <p>Consulta los libros que tienes y cuándo debes devolverlos.</p></div>
-        <a routerLink="/catalogo">Explorar catálogo →</a></header>
+      <header>
+        <div>
+          <span class="eyebrow">MI ACTIVIDAD</span>
+          <h1>Mis préstamos</h1>
+          <p>Consulta los libros que tienes, cuándo debes devolverlos y tus reservas.</p>
+        </div>
+        <a routerLink="/catalogo">Explorar catálogo →</a>
+      </header>
+
+      @if (perfil) {
+        @if (!perfil.puedePedirPrestamos && perfil.motivoBloqueo) {
+          <p class="account-alert">{{ perfil.motivoBloqueo }}</p>
+        } @else {
+          <p class="account-alert ok-note">{{ cupoDisponible(perfil) }}</p>
+        }
+      }
       @if (error) { <p class="error">{{ error }}</p> }
-      @if (cargando) { <p class="empty">Cargando tus préstamos…</p> }
-      @else if (!prestamos.length) { <div class="empty"><h2>Aún no tienes préstamos</h2>
-        <p>Abre la ficha de un libro disponible en el catálogo para solicitarlo.</p></div> }
-      @else { <div class="loans">@for (p of prestamos; track p.id) {
-        <article><div class="book"><span class="state" [class.returned]="p.fechaDevolucion">{{ p.fechaDevolucion ? 'DEVUELTO' : (vencido(p) ? 'VENCIDO' : 'EN CURSO') }}</span>
-          <h2>{{ p.libro.titulo }}</h2><p>{{ p.libro.autor }}</p></div>
-          <dl><div><dt>Retirado</dt><dd>{{ p.fechaPrestamo }}</dd></div><div><dt>Devolver antes de</dt><dd>{{ p.fechaEstimada }}</dd></div>
-            @if (p.fechaDevolucion) { <div><dt>Devuelto el</dt><dd>{{ p.fechaDevolucion }}</dd></div> }
-          </dl></article>
-      }</div> }
+      @if (mensaje) { <p class="success">{{ mensaje }}</p> }
+
+      @if (reservas.length) {
+        <h2 class="section-title">Mis reservas</h2>
+        <div class="loans">
+          @for (r of reservas; track r.id) {
+            <article [class.inactive]="!r.activa">
+              <div class="book">
+                <span class="state" [class.ready]="r.estado === 'DISPONIBLE'" [class.returned]="!r.activa">{{ estadoReserva(r) }}</span>
+                <h2>{{ r.libro.titulo }}</h2>
+                <p>{{ r.libro.autor }}</p>
+              </div>
+              <dl>
+                <div><dt>Reservado</dt><dd>{{ r.fechaReserva.slice(0, 10) }}</dd></div>
+                @if (r.estado === 'DISPONIBLE') {
+                  <div><dt>Retíralo antes de</dt><dd>{{ r.fechaLimite }}</dd></div>
+                }
+                @if (r.activa) {
+                  <div><dt></dt><dd><button class="link" (click)="cancelar(r)">Cancelar reserva</button></dd></div>
+                }
+              </dl>
+            </article>
+          }
+        </div>
+      }
+
+      <h2 class="section-title">Préstamos</h2>
+      @if (cargando) {
+        <p class="empty">Cargando tus préstamos…</p>
+      } @else if (!prestamos.length) {
+        <div class="empty">
+          <h2>Aún no tienes préstamos</h2>
+          <p>Abre la ficha de un libro disponible en el catálogo para solicitarlo.</p>
+        </div>
+      } @else {
+        <div class="loans">
+          @for (p of prestamos; track p.id) {
+            <article [class.late]="p.vencido">
+              <div class="book">
+                <span class="state" [class.returned]="p.fechaDevolucion" [class.overdue]="p.vencido">{{ estadoPrestamo(p) }}</span>
+                <h2>{{ p.libro.titulo }}</h2>
+                <p>{{ p.libro.autor }}</p>
+              </div>
+              <dl>
+                <div><dt>Retirado</dt><dd>{{ p.fechaPrestamo }}</dd></div>
+                <div><dt>Devolver antes de</dt><dd>{{ p.fechaEstimada }}</dd></div>
+                @if (p.fechaDevolucion) {
+                  <div><dt>Devuelto el</dt><dd>{{ p.fechaDevolucion }}</dd></div>
+                }
+                @if (p.multa) {
+                  <div>
+                    <dt>Multa</dt>
+                    <dd [class.debt]="p.multaPendiente">{{ soles(p.multa) }} · {{ p.multaPagada ? 'pagada' : 'pendiente' }}</dd>
+                  </div>
+                } @else if (p.vencido && reglas) {
+                  <div><dt>Multa acumulada</dt><dd class="debt">{{ soles(p.diasRetraso * reglas.multaPorDia) }}</dd></div>
+                }
+              </dl>
+            </article>
+          }
+        </div>
+      }
     </section>
   `,
   styles: [`
-    :host{display:block}.page{max-width:1100px;margin:auto;padding:clamp(30px,5vw,64px)}header{display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid #bdb5a5;padding-bottom:25px;margin-bottom:28px}.eyebrow{font:600 10px 'DM Sans',sans-serif;letter-spacing:.16em;color:#a94730}h1{font:500 clamp(36px,5vw,56px)/1.1 'Shippori Mincho',Georgia,serif;margin:9px 0;color:#202723;letter-spacing:-.04em}header p,.book p{color:#686c66;font:13px 'DM Sans',sans-serif;margin:0}a{color:#a33620;text-decoration:none;font:600 12px 'DM Sans',sans-serif}.loans{display:grid;gap:12px}article{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:23px 25px;background:#fff;border:1px solid #ded8ca}.state{font:600 9px 'DM Sans',sans-serif;letter-spacing:.1em;color:#4d6848}.state.returned{color:#777}h2{font:500 22px 'Shippori Mincho',Georgia,serif;color:#202723;margin:8px 0 4px}dl{display:flex;gap:32px;margin:0}dl div{min-width:120px}dt{font:10px 'DM Sans',sans-serif;color:#777}dd{font:12px 'DM Sans',sans-serif;color:#202723;margin:6px 0 0}.empty{padding:52px 20px;text-align:center;background:#fff;border:1px dashed #d8d1c3;color:#686c66}.empty h2{margin-top:0}.error{background:#f6e7e2;padding:12px;color:#873d2c}@media(max-width:650px){header,article{align-items:flex-start;flex-direction:column}dl{flex-wrap:wrap;gap:16px}}
+    :host{display:block}.page{max-width:1100px;margin:auto;padding:clamp(30px,5vw,64px)}header{display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid #bdb5a5;padding-bottom:25px;margin-bottom:28px}.eyebrow{font:600 13px 'DM Sans',sans-serif;letter-spacing:.16em;color:#a94730}h1{font:500 clamp(36px,5vw,56px)/1.1 'Shippori Mincho',Georgia,serif;margin:9px 0;color:#202723;letter-spacing:-.04em}header p,.book p{color:#686c66;font:16px 'DM Sans',sans-serif;margin:0}a{color:#a33620;text-decoration:none;font:600 15px 'DM Sans',sans-serif}.loans{display:grid;gap:12px}article{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:23px 25px;background:#fff;border:1px solid #ded8ca}article.late{border-left:3px solid #a94730}article.inactive{opacity:.65}.state{font:600 12px 'DM Sans',sans-serif;letter-spacing:.1em;color:#4d6848}.state.returned{color:#777}.state.overdue{color:#a94730}.state.ready{color:#2f5168}h2{font:500 22px 'Shippori Mincho',Georgia,serif;color:#202723;margin:8px 0 4px}.section-title{font-size:26px;margin:30px 0 14px}dl{display:flex;gap:32px;margin:0}dl div{min-width:120px}dt{font:13px 'DM Sans',sans-serif;color:#777}dd{font:15px 'DM Sans',sans-serif;color:#202723;margin:6px 0 0}dd.debt{color:#a94730;font-weight:600}.link{border:0;background:none;padding:0;color:#a33620;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.empty{padding:52px 20px;text-align:center;background:#fff;border:1px dashed #d8d1c3;color:#686c66}.empty h2{margin-top:0}.error{background:#f6e7e2;padding:12px;color:#873d2c}.success{background:#e8eee3;padding:12px;color:#38543d}@media(max-width:650px){header,article{align-items:flex-start;flex-direction:column}dl{flex-wrap:wrap;gap:16px}}
   `],
   imports: [RouterLink],
 })
 export class MisPrestamosComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly cdr = inject(ChangeDetectorRef);
+  readonly soles = soles;
   prestamos: Prestamo[] = [];
+  reservas: Reserva[] = [];
+  perfil: Perfil | null = null;
+  reglas: Reglas | null = null;
   cargando = true;
   error = '';
+  mensaje = '';
+
   ngOnInit(): void {
+    this.cargar();
+    this.api.reglas().subscribe({ next: (r) => { this.reglas = r; this.cdr.markForCheck(); } });
+  }
+
+  cargar(): void {
     this.api.misPrestamos().subscribe({
-      next: (data) => { this.prestamos = data.sort((a, b) => b.id - a.id); this.cargando = false; this.cdr.markForCheck(); },
-      error: () => { this.error = 'No se pudieron cargar tus préstamos.'; this.cargando = false; this.cdr.markForCheck(); },
+      next: (data) => { this.prestamos = data; this.cargando = false; this.cdr.markForCheck(); },
+      error: (e) => { this.error = mensajeError(e, 'No se pudieron cargar tus préstamos.'); this.cargando = false; this.cdr.markForCheck(); },
+    });
+    this.api.misReservas().subscribe({
+      // Solo se muestran las activas y las cerradas en los últimos días para no llenar la pantalla.
+      next: (data) => { this.reservas = data.filter((r) => r.activa).concat(data.filter((r) => !r.activa).slice(0, 3)); this.cdr.markForCheck(); },
+    });
+    this.api.perfil().subscribe({ next: (p) => { this.perfil = p; this.cdr.markForCheck(); } });
+  }
+
+  cancelar(r: Reserva): void {
+    if (!confirm(`¿Cancelar tu reserva de “${r.libro.titulo}”?`)) return;
+    this.error = '';
+    this.api.cancelarReserva(r.id).subscribe({
+      next: () => { this.mensaje = 'Reserva cancelada.'; this.cargar(); },
+      error: (e) => { this.error = mensajeError(e, 'No se pudo cancelar la reserva.'); this.cdr.markForCheck(); },
     });
   }
-  vencido(p: Prestamo): boolean { return !p.fechaDevolucion && p.fechaEstimada < new Date().toISOString().slice(0, 10); }
+
+  cupoDisponible(p: Perfil): string {
+    const libres = p.limitePrestamos - p.prestamosActivos;
+    const detalle = this.reglas
+      ? ` (máximo ${this.reglas.maxPrestamosActivos} a la vez, por hasta ${this.reglas.plazoMaximoDias} días)`
+      : '';
+    return `Puedes pedir ${libres} ${libres === 1 ? 'libro' : 'libros'} más${detalle}.`;
+  }
+
+  estadoPrestamo(p: Prestamo): string {
+    if (p.fechaDevolucion) return 'DEVUELTO';
+    return p.vencido ? `VENCIDO · ${p.diasRetraso} DÍA(S) DE RETRASO` : 'EN CURSO';
+  }
+
+  estadoReserva(r: Reserva): string {
+    switch (r.estado) {
+      case 'DISPONIBLE': return 'LISTO PARA RETIRAR';
+      case 'PENDIENTE': return `EN ESPERA · PUESTO ${r.posicion ?? '-'}`;
+      case 'COMPLETADA': return 'ENTREGADA';
+      case 'EXPIRADA': return 'EXPIRADA';
+      default: return 'CANCELADA';
+    }
+  }
 }

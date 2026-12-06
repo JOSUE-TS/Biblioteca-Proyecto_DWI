@@ -41,14 +41,24 @@ public class SeguridadConfiguracion {
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationManager(authenticationManager)
                 .authorizeHttpRequests(auth -> auth
+                        // /error debe ser público para que un 403 no se convierta en 401 (cierre de sesión en el frontend).
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/registro").permitAll()
                         .requestMatchers(HttpMethod.GET, "/libros", "/libros/**", "/categorias", "/categorias/**")
                         .hasAnyRole("ADMIN", "LECTOR")
-                        .requestMatchers(HttpMethod.GET, "/prestamos/mios").hasAnyRole("ADMIN", "LECTOR")
+                        .requestMatchers(HttpMethod.GET, "/prestamos/mios", "/prestamos/reglas")
+                        .hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers(HttpMethod.POST, "/prestamos/solicitar").hasAnyRole("ADMIN", "LECTOR")
+                        // Reservas: cada lector gestiona las suyas; el listado general es del administrador.
+                        .requestMatchers(HttpMethod.GET, "/reservas/mias").hasAnyRole("ADMIN", "LECTOR")
+                        .requestMatchers(HttpMethod.POST, "/reservas").hasAnyRole("ADMIN", "LECTOR")
+                        .requestMatchers(HttpMethod.PUT, "/reservas/*/cancelar").hasAnyRole("ADMIN", "LECTOR")
+                        // Perfil propio: ver datos, editar nombre y cambiar contraseña.
+                        .requestMatchers("/perfil", "/perfil/**").hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers("/uploads/portadas/**").permitAll()
                         .requestMatchers("/libros", "/libros/**", "/categorias", "/categorias/**",
-                                "/usuarios", "/usuarios/**", "/prestamos", "/prestamos/**")
+                                "/usuarios", "/usuarios/**", "/prestamos", "/prestamos/**",
+                                "/reservas", "/reservas/**", "/reportes", "/reportes/**")
                         .hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(errores -> errores

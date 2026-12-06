@@ -2,113 +2,282 @@
   <div class="heading">
     <div>
       <h1>Préstamos</h1>
-      <p>Administra entregas, fechas y devoluciones.</p>
+      <p>Administra entregas, devoluciones, multas y la lista de espera.</p>
     </div>
-    <button class="new" (click)="modal = true">＋ Registrar préstamo</button>
+    <button class="new" (click)="abrirRegistro()">＋ Registrar préstamo</button>
   </div>
   <div class="loan-stats">
     <article>
-      <small>TOTAL REGISTRADOS</small><strong>{{ prestamos.length }}</strong>
+      <small>PRÉSTAMOS ACTIVOS</small><strong>{{ indicadores?.prestamosActivos ?? '—' }}</strong>
     </article>
     <article>
-      <small>PRÉSTAMOS ACTIVOS</small><strong>{{ activos }}</strong>
+      <small>VENCIDOS</small><strong [class.alert-number]="(indicadores?.prestamosVencidos ?? 0) > 0">{{
+        indicadores?.prestamosVencidos ?? '—'
+      }}</strong>
     </article>
     <article>
-      <small>DEVUELTOS</small><strong>{{ prestamos.length - activos }}</strong>
+      <small>RESERVAS EN ESPERA</small><strong>{{ indicadores?.reservasActivas ?? '—' }}</strong>
+    </article>
+    <article>
+      <small>MULTAS POR COBRAR</small><strong>{{ indicadores ? soles(indicadores.multasPendientes) : '—' }}</strong>
     </article>
   </div>
+  @if (reglas) {
+    <p class="rules-note">
+      Reglas vigentes: máximo {{ reglas.maxPrestamosActivos }} préstamos por lector ·
+      plazo de {{ reglas.plazoMaximoDias }} días · multa de {{ soles(reglas.multaPorDia) }} por día de retraso ·
+      los ejemplares reservados se guardan {{ reglas.diasRetencionReserva }} días.
+    </p>
+  }
   @if (ok) {
     <div class="ok">{{ ok }}</div>
   }
   @if (error) {
     <div class="error">{{ error }}</div>
   }
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>LIBRO</th>
-          <th>LECTOR</th>
-          <th>FECHA DE PRÉSTAMO</th>
-          <th>FECHA ESTIMADA</th>
-          <th>ESTADO</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (p of prestamos; track p.id) {
-          <tr>
-            <td>
-              <strong>{{ p.libro.titulo }}</strong
-              ><small>{{ p.libro.autor }}</small>
-            </td>
-            <td>
-              <strong>{{ p.usuario.nombre }} {{ p.usuario.apellido }}</strong
-              ><small>{{ p.usuario.codigo }}</small>
-            </td>
-            <td>{{ p.fechaPrestamo }}</td>
-            <td>{{ p.fechaEstimada }}</td>
-            <td>
-              <span class="status" [class.returned]="p.fechaDevolucion">{{
-                p.fechaDevolucion ? 'Devuelto' : 'Activo'
-              }}</span>
-            </td>
-            <td>
-              @if (!p.fechaDevolucion) {
-                <button class="return" (click)="devolver(p)">Devolver</button>
-              }
-            </td>
-          </tr>
-        } @empty {
-          @if (!cargando) {
-            <tr>
-              <td colspan="6" class="empty">Aún no hay préstamos registrados.</td>
-            </tr>
-          }
-        }
-      </tbody>
-    </table>
-    @if (cargando) {
-      <div class="loading">Cargando préstamos…</div>
-    }
+
+  <div class="view-tabs" role="tablist">
+    <button role="tab" [class.active]="vista === 'prestamos'" [attr.aria-selected]="vista === 'prestamos'" (click)="vista = 'prestamos'">
+      Préstamos
+    </button>
+    <button role="tab" [class.active]="vista === 'reservas'" [attr.aria-selected]="vista === 'reservas'" (click)="vista = 'reservas'">
+      Reservas
+      @if (reservas.length) {
+        <span class="count">{{ reservas.length }}</span>
+      }
+    </button>
   </div>
+
+  @if (vista === 'prestamos') {
+    <div class="filter-bar">
+      <input
+        type="search"
+        placeholder="Buscar por libro, autor, lector, código o correo"
+        aria-label="Buscar préstamos"
+        [value]="busqueda"
+        (input)="buscar($any($event.target).value)"
+      />
+      <div class="filter-tabs" role="group" aria-label="Filtrar por estado">
+        @for (f of filtros; track f.valor) {
+          <button type="button" [class.active]="estado === f.valor" (click)="filtrar(f.valor)">{{ f.texto }}</button>
+        }
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>LIBRO</th>
+            <th>LECTOR</th>
+            <th>PRESTADO</th>
+            <th>DEVOLVER ANTES DE</th>
+            <th>ESTADO</th>
+            <th>MULTA</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of prestamos; track p.id) {
+            <tr [class.overdue-row]="p.vencido">
+              <td>
+                <strong>{{ p.libro.titulo }}</strong><small>{{ p.libro.autor }}</small>
+                @if (p.observacion) {
+                  <small class="note">“{{ p.observacion }}”</small>
+                }
+              </td>
+              <td>
+                <strong>{{ p.usuario.nombre }} {{ p.usuario.apellido }}</strong><small>{{ p.usuario.codigo }}</small>
+              </td>
+              <td>{{ p.fechaPrestamo }}</td>
+              <td>
+                {{ p.fechaEstimada }}
+                @if (p.fechaDevolucion) {
+                  <small>Devuelto el {{ p.fechaDevolucion }}</small>
+                }
+              </td>
+              <td>
+                <span class="status" [class.returned]="p.estado === 'DEVUELTO'" [class.overdue]="p.estado === 'VENCIDO'">{{
+                  etiquetaEstado(p)
+                }}</span>
+              </td>
+              <td>
+                @if (p.multa) {
+                  <span class="fine" [class.paid]="p.multaPagada">{{ soles(p.multa) }}</span>
+                  <small>{{ p.multaPagada ? 'Pagada ' + (p.fechaPagoMulta ?? '') : 'Pendiente' }}</small>
+                } @else if (p.vencido && reglas) {
+                  <small>≈ {{ soles(p.diasRetraso * reglas.multaPorDia) }} al devolver</small>
+                } @else {
+                  <small>—</small>
+                }
+              </td>
+              <td>
+                <div class="row-actions">
+                  @if (!p.fechaDevolucion) {
+                    <button class="return" (click)="devolver(p)">Devolver</button>
+                  }
+                  @if (p.multaPendiente) {
+                    <button (click)="pagarMulta(p)">Cobrar multa</button>
+                  }
+                  <button (click)="abrirEdicion(p)">Editar</button>
+                  <button class="danger" (click)="eliminar(p)">Eliminar</button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            @if (!cargando) {
+              <tr>
+                <td colspan="7" class="empty">
+                  {{ busqueda || estado !== 'TODOS' ? 'Ningún préstamo coincide con la búsqueda o el filtro.' : 'Aún no hay préstamos registrados.' }}
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+      @if (cargando) {
+        <div class="loading">Cargando préstamos…</div>
+      }
+    </div>
+    <app-paginador
+      [pagina]="pagina"
+      [totalPaginas]="totalPaginas"
+      [total]="total"
+      [tamano]="tamano"
+      etiqueta="préstamos"
+      (cambiar)="irAPagina($event)"
+    />
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>LIBRO</th>
+            <th>LECTOR</th>
+            <th>RESERVADO</th>
+            <th>ESTADO</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of reservas; track r.id) {
+            <tr>
+              <td>
+                <strong>{{ r.libro.titulo }}</strong><small>{{ r.libro.autor }}</small>
+              </td>
+              <td>
+                <strong>{{ r.usuario.nombre }} {{ r.usuario.apellido }}</strong><small>{{ r.usuario.codigo }}</small>
+              </td>
+              <td>{{ r.fechaReserva.slice(0, 10) }}</td>
+              <td>
+                @if (r.estado === 'DISPONIBLE') {
+                  <span class="status held">Ejemplar apartado hasta {{ r.fechaLimite }}</span>
+                } @else {
+                  <span class="status">En cola · puesto {{ r.posicion }}</span>
+                }
+              </td>
+              <td>
+                <div class="row-actions">
+                  @if (r.estado === 'DISPONIBLE') {
+                    <button class="return" (click)="entregarReserva(r)">Entregar</button>
+                  }
+                  <button class="danger" (click)="cancelarReserva(r)">Cancelar</button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            @if (!cargandoReservas) {
+              <tr>
+                <td colspan="5" class="empty">No hay reservas activas.</td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+      @if (cargandoReservas) {
+        <div class="loading">Cargando reservas…</div>
+      }
+    </div>
+  }
 </section>
+
 @if (modal) {
   <div class="backdrop" (click)="modal = false">
     <section class="dialog" (click)="$event.stopPropagation()">
       <button class="close" (click)="modal = false" aria-label="Cerrar">×</button>
       <h2>Registrar préstamo</h2>
-      <p>El libro debe estar disponible en el catálogo.</p>
+      <p>
+        El libro debe tener ejemplares disponibles y el lector no debe tener multas ni préstamos vencidos.
+      </p>
+      @if (error) {
+        <div class="error">{{ error }}</div>
+      }
       <form [formGroup]="form" (ngSubmit)="registrar()">
         <label
           >Libro disponible<select formControlName="libroId">
             <option value="">Selecciona un libro</option>
             @for (l of libros; track l.id) {
-              <option [value]="l.id">{{ l.titulo }} · {{ l.autor }}</option>
+              <option [value]="l.id">{{ l.titulo }} · {{ l.autor }} ({{ l.ejemplaresDisponibles }} disp.)</option>
             }
           </select></label
         ><label
           >Lector<select formControlName="usuarioId">
             <option value="">Selecciona un lector</option>
             @for (u of usuarios; track u.id) {
-              <option [value]="u.id">{{ u.nombre }} {{ u.apellido }} · {{ u.codigo }}</option>
+              <option [value]="u.id">{{ u.nombre }} {{ u.apellido }} · DNI {{ u.dni || 'sin registrar' }} · {{ u.codigo }}</option>
             }
           </select></label
         ><label
           >Fecha estimada de devolución<input
             type="date"
             [min]="hoy"
-            formControlName="fechaEstimada" /></label
+            [max]="maxFecha"
+            formControlName="fechaEstimada" />
+          @if (reglas) {
+            <small class="date-hint">Máximo {{ reglas.plazoMaximoDias }} días (hasta {{ maxFecha }}).</small>
+          }</label
         ><label
-          >Observación<textarea
-            formControlName="observacion"
-            rows="2"
-            placeholder="Opcional"
-          ></textarea>
+          >Observación<textarea formControlName="observacion" rows="2" placeholder="Opcional"></textarea>
         </label>
         <div class="dialog-actions">
           <button type="button" class="cancel" (click)="modal = false">Cancelar</button
           ><button class="new">Confirmar préstamo →</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (editando) {
+  <div class="backdrop" (click)="editando = null">
+    <section class="dialog" (click)="$event.stopPropagation()">
+      <button class="close" (click)="editando = null" aria-label="Cerrar">×</button>
+      <h2>Editar préstamo</h2>
+      <p>
+        {{ editando.libro.titulo }} · {{ editando.usuario.nombre }} {{ editando.usuario.apellido }}.
+        @if (!editando.fechaDevolucion) {
+          Puedes renovar la fecha hasta {{ maxFecha }}.
+        } @else {
+          El préstamo ya fue devuelto: solo puedes cambiar la observación.
+        }
+      </p>
+      @if (error) {
+        <div class="error">{{ error }}</div>
+      }
+      <form [formGroup]="formEdicion" (ngSubmit)="guardarEdicion()">
+        <label
+          >Fecha estimada de devolución<input
+            type="date"
+            [min]="editando.fechaPrestamo"
+            [max]="maxFecha"
+            [readOnly]="!!editando.fechaDevolucion"
+            formControlName="fechaEstimada"
+        /></label>
+        <label
+          >Observación<textarea formControlName="observacion" rows="3" placeholder="Opcional"></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button type="button" class="cancel" (click)="editando = null">Cancelar</button
+          ><button class="new">Guardar cambios</button>
         </div>
       </form>
     </section>

@@ -37,6 +37,22 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v10H4zM7 8h6M7 11h4" /></svg
             >Préstamos
           </a>
+          <a routerLink="/usuarios" routerLinkActive="active">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M7 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 17c0-3 2.2-5 5-5s5 2 5 5M13 4.5a2.5 2.5 0 0 1 0 5M15 12c1.8.5 3 2.2 3 5" />
+            </svg>
+            Usuarios
+          </a>
+          <a routerLink="/reportes" routerLinkActive="active">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M8.5 16V5M13 16v-5M17 16H3" /></svg>
+            Reportes
+          </a>
+          <a routerLink="/perfil" routerLinkActive="active">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 17c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5" />
+            </svg>
+            Mi perfil
+          </a>
         </nav>
       } @else {
         <div class="nav-rule"></div>
@@ -46,13 +62,21 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v10H4zM7 8h6M7 11h4" /></svg>
             Mis préstamos
           </a>
+          <a routerLink="/perfil" routerLinkActive="active">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 17c0-3.3 2.9-5.5 6.5-5.5s6.5 2.2 6.5 5.5" />
+            </svg>
+            Mi perfil
+          </a>
         </nav>
       }
       <div class="sidebar-bottom">
-        <span class="avatar">{{ auth.email()?.slice(0, 1)?.toUpperCase() }}</span>
-        <div class="profile">
-          <strong>{{ auth.email() }}</strong><small>{{ auth.rol() }}</small>
-        </div>
+        <a class="profile-link" routerLink="/perfil" title="Ver mi perfil">
+          <span class="avatar">{{ auth.email()?.slice(0, 1)?.toUpperCase() }}</span>
+          <div class="profile">
+            <strong>{{ auth.email() }}</strong><small>{{ auth.rol() }}</small>
+          </div>
+        </a>
         <button
           class="icon-button"
           aria-label="Cerrar sesión"

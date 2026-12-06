@@ -15,6 +15,9 @@
       @if (registrado) {
         <div class="registered">Tu cuenta se creó correctamente. Ya puedes iniciar sesión.</div>
       }
+      @if (expirado) {
+        <div class="registered">Tu sesión expiró. Vuelve a iniciar sesión para continuar.</div>
+      }
       <form [formGroup]="form" (ngSubmit)="entrar()">
         <label for="email">Correo electrónico</label
         ><input
