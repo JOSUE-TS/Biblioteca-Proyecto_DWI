@@ -69,10 +69,13 @@
     </button>
   </div>
   @if (mensaje) {
-    <p class="notice success">{{ mensaje }}</p>
+    <p class="notice success" role="status" aria-live="polite">{{ mensaje }}</p>
+  }
+  @if (autorFiltro || editorialFiltro) {
+    <p>Libros de {{ autorFiltro || editorialFiltro }} · <a routerLink="/catalogo">Ver todo el catálogo</a></p>
   }
   @if (error) {
-    <p class="notice error">{{ error }}</p>
+    <p class="notice error" role="alert">{{ error }}</p>
   }
   @if (cargando) {
     <div class="empty loading-state" aria-live="polite">Consultando la colección…</div>
@@ -100,12 +103,12 @@
             <div class="book-meta">
               <span class="category">{{ libro.categoria?.nombre || 'General' }}</span><span
                 class="availability"
-                [class.unavailable]="!libro.disponible"
+                [class.unavailable]="libro.ejemplaresDisponibles < 1"
                 ><i></i>{{ libro.ejemplaresDisponibles }} / {{ libro.ejemplaresTotales }} disponibles</span
               >
             </div>
             <h2>{{ libro.titulo }}</h2>
-            <p class="author">{{ libro.autor }}</p>
+            <p class="author">{{ libro.autor }}{{ libro.coautores?.length ? ', ' + libro.coautores?.join(', ') : '' }}</p>
             <div class="book-detail">
               {{ libro.editorial || 'Editorial no registrada' }} <span>·</span>
               {{ libro.anioPublicacion || 's. f.' }}
@@ -116,7 +119,7 @@
                 ><button (click)="borrar(libro)">Eliminar</button>
               </div>
             } @else {
-              <button class="details-action" (click)="seleccionado = libro">Ver ficha y préstamo →</button>
+            <button class="details-action" (click)="errorReserva = ''; seleccionado = libro">Ver ficha y reservar →</button>
             }
           </div>
         </article>
@@ -158,16 +161,18 @@
       </div>
       <div class="detail-copy">
         <span class="category">{{ seleccionado.categoria?.nombre || 'General' }}</span>
-        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">{{ seleccionado.autor }}</p>
+        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">{{ seleccionado.autor }}{{ seleccionado.coautores?.length ? ', ' + seleccionado.coautores?.join(', ') : '' }}</p>
         <dl><div><dt>Editorial</dt><dd>{{ seleccionado.editorial || 'Sin registrar' }}</dd></div>
           <div><dt>Año</dt><dd>{{ seleccionado.anioPublicacion || 'Sin registrar' }}</dd></div>
           <div><dt>ISBN</dt><dd>{{ seleccionado.isbn || 'Sin registrar' }}</dd></div>
           <div><dt>Disponibilidad</dt><dd>{{ seleccionado.ejemplaresDisponibles }} de {{ seleccionado.ejemplaresTotales }} ejemplares disponibles</dd></div>
         </dl>
-        @if (seleccionado.disponible) {
-          <label class="due-date">Fecha prevista de devolución<input type="date" [min]="fechaEstimada" [value]="fechaEstimada" (input)="fechaEstimada = $any($event.target).value" /></label>
-          <button class="borrow" [disabled]="solicitando" (click)="solicitarPrestamo()">{{ solicitando ? 'Registrando…' : 'Solicitar préstamo →' }}</button>
-        } @else { <p class="unavailable-note">Este ejemplar no está disponible en este momento.</p> }
+        @if (seleccionado.ejemplaresDisponibles > 0) {
+          <label class="due-date">Fecha deseada de préstamo<input type="date" [min]="fechaMasDias(0)" [max]="fechaMasDias(15)" [value]="fechaPrestamo" (input)="fechaPrestamo = $any($event.target).value" /></label>
+          <p class="due-date-result">Si el administrador la acepta, devolución prevista (15 días después): <strong>{{fechaEstimadaAutomatica}}</strong></p>
+          @if (errorReserva) { <p class="notice error" role="alert">{{ errorReserva }}</p> }
+          <button class="reserve" [disabled]="reservaSolicitando" (click)="solicitarReserva()">{{reservaSolicitando ? 'Enviando…' : 'Solicitar reserva →'}}</button>
+        } @else { <p class="unavailable-note">No hay ejemplares disponibles para solicitar una reserva.</p> }
       </div>
     </section>
   </div>

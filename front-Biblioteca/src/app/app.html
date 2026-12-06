@@ -21,13 +21,13 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>Registrar
             libro
           </a>
-          <a routerLink="/categorias" routerLinkActive="active">
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M4 4h12M4 8h12M4 12h8M4 16h6" />
-            </svg>
-            Categorías
-          </a>
+          <a routerLink="/autores" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 17c.5-3 2.5-4.5 6-4.5s5.5 1.5 6 4.5" /></svg>Autores</a>
+          <a routerLink="/editoriales" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V7l6-4 6 4v10M7 17v-5h6v5M2 17h16" /></svg>Editoriales</a>
         }
+      </nav>
+      <nav aria-label="Consulta del catálogo">
+        <a routerLink="/categorias" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12M4 8h12M4 12h8M4 16h6" /></svg>Categorías</a>
+        @if (!auth.esAdmin()) {<a routerLink="/autores" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 17c.5-3 2.5-4.5 6-4.5s5.5 1.5 6 4.5" /></svg>Autores</a>}
       </nav>
       @if (auth.esAdmin()) {
         <div class="nav-rule"></div>
@@ -37,11 +37,20 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v10H4zM7 8h6M7 11h4" /></svg
             >Préstamos
           </a>
+          <a routerLink="/reservas" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h12v14H4zM7 7h6M7 10h6M7 13h3" /></svg>Reservas</a>
+          <a routerLink="/multas-pagos" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM7 8h6M7 11h6M7 14h3" /></svg>Multas y pagos</a>
+        </nav>
+        <div class="nav-rule"></div>
+        <div class="nav-label">ADMINISTRACIÓN</div>
+        <nav aria-label="Administración">
+          <a routerLink="/usuarios" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 17v-1.5a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3V17M7.5 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM14 7h5M16.5 4.5v5" /></svg>Usuarios</a>
+          <a routerLink="/reportes" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17h14M5 14V9M10 14V4M15 14v-7" /></svg>Reportes</a>
         </nav>
       } @else {
         <div class="nav-rule"></div>
         <div class="nav-label">MI ACTIVIDAD</div>
         <nav aria-label="Mi actividad">
+          <a routerLink="/mis-reservas" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h12v14H4zM7 7h6M7 10h6M7 13h3" /></svg>Mis reservas</a>
           <a routerLink="/mis-prestamos" routerLinkActive="active">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v10H4zM7 8h6M7 11h4" /></svg>
             Mis préstamos

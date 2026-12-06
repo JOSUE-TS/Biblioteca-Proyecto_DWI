@@ -2,6 +2,8 @@ package com.example.biblioteca.servicio;
 
 import com.example.biblioteca.modelo.Usuario;
 import com.example.biblioteca.repositorio.UsuarioRepositorio;
+import com.example.biblioteca.repositorio.PrestamoRepositorio;
+import com.example.biblioteca.repositorio.ReservaRepositorio;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -13,10 +15,15 @@ import org.springframework.web.server.ResponseStatusException;
 public class UsuarioServicio {
     private final UsuarioRepositorio usuarios;
     private final PasswordEncoder claves;
+    private final PrestamoRepositorio prestamos;
+    private final ReservaRepositorio reservas;
 
-    public UsuarioServicio(UsuarioRepositorio usuarios, PasswordEncoder claves) {
+    public UsuarioServicio(UsuarioRepositorio usuarios, PasswordEncoder claves,
+                           PrestamoRepositorio prestamos, ReservaRepositorio reservas) {
         this.usuarios = usuarios;
         this.claves = claves;
+        this.prestamos = prestamos;
+        this.reservas = reservas;
     }
 
     public List<Usuario> listar() { return usuarios.findAll(); }
@@ -27,8 +34,8 @@ public class UsuarioServicio {
     }
 
     public Usuario crear(Usuario dato) {
-        if (dato.getClave() == null || dato.getClave().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave es obligatoria");
+        if (dato.getClave() == null || dato.getClave().length() < 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave debe tener al menos 8 caracteres");
         }
         dato.setId(null);
         if (dato.getCodigo() == null || dato.getCodigo().isBlank()) {
@@ -61,6 +68,19 @@ public class UsuarioServicio {
     }
 
     public void eliminar(Long id) {
-        usuarios.delete(obtener(id));
+        Usuario usuario = obtener(id);
+        if (usuario.getRol() == Usuario.Rol.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No se puede eliminar a un administrador");
+        }
+        if (prestamos.existsByUsuario_IdAndFechaDevolucionIsNull(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No se puede eliminar al usuario porque tiene préstamos pendientes de devolución");
+        }
+        if (prestamos.existsByUsuario_Id(id) || reservas.existsByUsuario_Id(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No se puede eliminar al usuario porque conserva préstamos o reservas asociados");
+        }
+        usuarios.delete(usuario);
     }
 }

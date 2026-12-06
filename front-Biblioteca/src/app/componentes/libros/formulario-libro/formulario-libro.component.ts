@@ -19,6 +19,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   categorias: Categoria[] = [];
   id?: number;
+  coautores: string[] = [];
   cargando = false;
   error = '';
   errorPortada = '';
@@ -51,6 +52,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
       this.api.libros().subscribe({
         next: (books) => {
           const b = books.find((x) => x.id === this.id);
+          this.coautores = [...(b?.coautores ?? [])];
           if (b)
             this.form.patchValue({
               titulo: b.titulo,
@@ -77,11 +79,19 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
       this.form.markAllAsTouched();
       return;
     }
+    const nombres = [this.form.controls.autor.value, ...this.coautores].map(n => n.trim());
+    if (nombres.some(n => !n) || new Set(nombres.map(n => n.toLocaleLowerCase())).size !== nombres.length) {
+      this.error = 'Escribe un nombre distinto en cada campo de autor o quita el campo sobrante.';
+      return;
+    }
+    const accion = this.id ? 'actualizar' : 'registrar';
+    if (!window.confirm(`¿Confirmas ${accion} este libro en el catálogo?`)) return;
     this.cargando = true;
     const v = this.form.getRawValue();
     const libro = {
       titulo: v.titulo.trim(),
-      autor: v.autor.trim(),
+      autor: nombres[0],
+      coautores: nombres.slice(1),
       editorial: v.editorial.trim() || undefined,
       isbn: v.isbn.trim() || undefined,
       anioPublicacion: v.anioPublicacion ? Number(v.anioPublicacion) : undefined,
@@ -100,14 +110,17 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
         ),
       )
       .subscribe({
-        next: () => void this.router.navigateByUrl('/catalogo'),
+        next: () => {
+          window.alert(this.id ? 'Libro actualizado correctamente.' : 'Libro registrado correctamente.');
+          void this.router.navigateByUrl('/catalogo');
+        },
         error: (e) => {
           this.cargando = false;
           this.error = libroGuardado
             ? 'El libro se guardó, pero no se pudo subir la portada. Inténtalo de nuevo editando el libro.'
-            : e.status === 409
+            : e.error?.detail || (e.status === 409
               ? 'Ese ISBN ya está registrado.'
-              : 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.';
+              : 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.');
           this.cdr.markForCheck();
         },
       });

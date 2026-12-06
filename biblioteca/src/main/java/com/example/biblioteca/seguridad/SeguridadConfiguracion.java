@@ -45,10 +45,13 @@ public class SeguridadConfiguracion {
                         .requestMatchers(HttpMethod.GET, "/libros", "/libros/**", "/categorias", "/categorias/**")
                         .hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers(HttpMethod.GET, "/prestamos/mios").hasAnyRole("ADMIN", "LECTOR")
-                        .requestMatchers(HttpMethod.POST, "/prestamos/solicitar").hasAnyRole("ADMIN", "LECTOR")
+                        .requestMatchers(HttpMethod.POST, "/reservas/solicitar").hasAnyRole("ADMIN", "LECTOR")
+                        .requestMatchers(HttpMethod.GET, "/reservas/mias").hasAnyRole("ADMIN", "LECTOR")
+                        .requestMatchers(HttpMethod.GET, "/admin/catalogo/autores").hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers("/uploads/portadas/**").permitAll()
                         .requestMatchers("/libros", "/libros/**", "/categorias", "/categorias/**",
-                                "/usuarios", "/usuarios/**", "/prestamos", "/prestamos/**")
+                                "/usuarios", "/usuarios/**", "/prestamos", "/prestamos/**",
+                                "/reservas", "/reservas/**", "/admin/**", "/multas-pagos", "/multas-pagos/**")
                         .hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(errores -> errores

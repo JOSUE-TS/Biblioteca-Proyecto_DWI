@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
 import { Categoria } from '../../../modelos/modelos';
+import { AuthService } from '../../../servicios/auth.service';
 
 @Component({
   selector: 'app-gestion-categorias',
@@ -14,6 +15,7 @@ export class GestionCategoriasComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   private readonly cdr = inject(ChangeDetectorRef);
+  readonly auth = inject(AuthService);
   categorias: Categoria[] = [];
   editando?: number;
   cargando = true;
@@ -66,6 +68,8 @@ export class GestionCategoriasComponent implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
+    const accion = this.editando ? 'actualizar' : 'crear';
+    if (!window.confirm(`¿Confirmas ${accion} esta categoría?`)) return;
     this.guardando = true;
     this.error = '';
     this.mensaje = '';
@@ -88,7 +92,7 @@ export class GestionCategoriasComponent implements OnInit {
           this.error =
             e.status === 409
               ? 'Ya existe una categoría con ese nombre.'
-              : 'No se pudo guardar la categoría. Revisa los datos e inténtalo de nuevo.';
+            : e.error?.detail || 'No se pudo guardar la categoría. Revisa los datos e inténtalo de nuevo.';
           this.cdr.markForCheck();
         },
       });
@@ -108,7 +112,7 @@ export class GestionCategoriasComponent implements OnInit {
         this.error =
           e.status === 409
             ? 'No se puede eliminar: hay libros que usan esta categoría.'
-            : 'No se pudo eliminar la categoría.';
+          : e.error?.detail || 'No se pudo eliminar la categoría.';
         this.cdr.markForCheck();
       },
     });

@@ -14,6 +14,18 @@ public class Libro {
     private String titulo;
     @NotBlank
     private String autor;
+    @ElementCollection
+    @OrderColumn(name = "posicion")
+    private java.util.List<@NotBlank @jakarta.validation.constraints.Size(max = 120) String> coautores = new java.util.ArrayList<>();
+
+    public java.util.List<String> getCoautores() { return coautores; }
+    public void setCoautores(java.util.List<String> nombres) {
+        coautores.clear();
+        if (nombres != null) coautores.addAll(nombres);
+    }
+    public java.util.stream.Stream<String> nombresAutores() {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(autor), coautores.stream());
+    }
     private String editorial;
     @Column(unique = true)
     private String isbn;
@@ -44,7 +56,8 @@ public class Libro {
     public void setAnioPublicacion(Integer anioPublicacion) { this.anioPublicacion = anioPublicacion; }
     public String getPortadaUrl() { return portadaUrl; }
     public void setPortadaUrl(String portadaUrl) { this.portadaUrl = portadaUrl; }
-    public boolean isDisponible() { return disponible; }
+    /** La cantidad real de ejemplares disponibles es la fuente de verdad. */
+    public boolean isDisponible() { return getEjemplaresDisponibles() > 0; }
     public void setDisponible(boolean disponible) { this.disponible = disponible; }
     public int getEjemplaresTotales() { return ejemplaresTotales == null ? 1 : ejemplaresTotales; }
     public void setEjemplaresTotales(Integer ejemplaresTotales) { this.ejemplaresTotales = ejemplaresTotales; }

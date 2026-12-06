@@ -3,7 +3,7 @@
   <header class="category-heading">
     <div>
       <h1>Categorías</h1>
-      <p>Organiza la colección para que los lectores encuentren sus temas de interés.</p>
+      <p>{{ auth.esAdmin() ? 'Organiza la colección para que los lectores encuentren sus temas de interés.' : 'Explora los temas que organizan la colección de la biblioteca.' }}</p>
     </div>
     <span class="category-count"
       >{{ categorias.length }} {{ categorias.length === 1 ? 'categoría' : 'categorías' }}</span
@@ -11,13 +11,14 @@
   </header>
 
   @if (mensaje) {
-    <p class="category-message success">{{ mensaje }}</p>
+    <p class="category-message success" role="status" aria-live="polite">{{ mensaje }}</p>
   }
   @if (error) {
-    <p class="category-message error">{{ error }}</p>
+    <p class="category-message error" role="alert">{{ error }}</p>
   }
 
-  <div class="category-layout">
+  <div class="category-layout" [class.category-reader]="!auth.esAdmin()">
+    @if (auth.esAdmin()) {
     <form class="category-form" [formGroup]="form" (ngSubmit)="guardar()">
       <h2>{{ editando ? 'Editar categoría' : 'Nueva categoría' }}</h2>
       <label
@@ -47,6 +48,7 @@
         </button>
       </div>
     </form>
+    }
 
     <section class="category-list" aria-label="Categorías registradas">
       <div class="category-list-head">
@@ -59,18 +61,18 @@
         @for (categoria of categorias; track categoria.id) {
           <article class="category-row">
             <div>
-              <h3>{{ categoria.nombre }}</h3>
+              <h3><a routerLink="/catalogo" [queryParams]="{categoria: categoria.id}">{{ categoria.nombre }}</a></h3>
               <p>{{ categoria.descripcion || 'Sin descripción' }}</p>
             </div>
-            <div class="category-row-actions">
+            @if (auth.esAdmin()) {<div class="category-row-actions">
               <button type="button" (click)="editar(categoria)">Editar</button>
               <button type="button" (click)="borrar(categoria)">Eliminar</button>
-            </div>
+            </div>}
           </article>
         }
       } @else {
         <p class="category-empty">
-          Aún no hay categorías. Crea la primera para clasificar los libros.
+          {{ auth.esAdmin() ? 'Aún no hay categorías. Crea la primera para clasificar los libros.' : 'Todavía no hay categorías registradas.' }}
         </p>
       }
     </section>

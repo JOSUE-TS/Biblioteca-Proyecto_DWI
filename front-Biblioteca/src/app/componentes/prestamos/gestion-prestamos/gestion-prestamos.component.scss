@@ -129,6 +129,43 @@ td small {
     color: #557650;
     background: #eaf2e8
 }
+.status.overdue {
+    color: #9b4234;
+    background: #fff0ed;
+}
+
+.loan-filters {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 18px 0 12px;
+    padding: 14px 16px;
+    background: #fffef8;
+    border: 1px solid #e9e9e2;
+}
+
+.loan-filters label {
+    display: grid;
+    gap: 5px;
+    color: #6f756d;
+    font-size: 10px;
+}
+
+.loan-filters select {
+    min-width: 140px;
+    padding: 8px 10px;
+    border: 1px solid #dedfd8;
+    background: white;
+    color: #354137;
+    font: 11px Arial;
+}
+
+.filter-count {
+    margin: 0 0 9px auto;
+    color: #82877f;
+    font-size: 10px;
+}
 
 .return {
     border: 1px solid #dfe4dc;

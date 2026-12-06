@@ -2,9 +2,9 @@
   <div class="heading">
     <div>
       <h1>Préstamos</h1>
-      <p>Administra entregas, fechas y devoluciones.</p>
+      <p>Aquí se registran las entregas y devoluciones. Si aprobaste una reserva, su préstamo ya aparece en esta lista.</p>
     </div>
-    <button class="new" (click)="modal = true">＋ Registrar préstamo</button>
+    <button class="new" (click)="modal = true">＋ Préstamo directo</button>
   </div>
   <div class="loan-stats">
     <article>
@@ -18,11 +18,17 @@
     </article>
   </div>
   @if (ok) {
-    <div class="ok">{{ ok }}</div>
+    <div class="ok" role="status" aria-live="polite">{{ ok }}</div>
   }
   @if (error) {
-    <div class="error">{{ error }}</div>
+    <div class="error" role="alert">{{ error }}</div>
   }
+  <div class="loan-filters" aria-label="Filtros de préstamos">
+    <label>Mes<select [(ngModel)]="filtroMes"><option value="">Todos los meses</option>@for (mes of meses; track mes.valor) {<option [value]="mes.valor">{{mes.nombre}}</option>}</select></label>
+    <label>Año<select [(ngModel)]="filtroAnio"><option value="">Todos los años</option>@for (anio of aniosPrestamo; track anio) {<option [value]="anio">{{anio}}</option>}</select></label>
+    <label>Estado<select [(ngModel)]="filtroEstado"><option value="">Todos los estados</option><option value="ACTIVO">Activo</option><option value="VENCIDO">Vencido</option><option value="DEVUELTO">Devuelto</option></select></label>
+    <span class="filter-count">{{prestamosFiltrados.length}} de {{prestamos.length}} préstamos</span>
+  </div>
   <div class="table-wrap">
     <table>
       <thead>
@@ -36,11 +42,11 @@
         </tr>
       </thead>
       <tbody>
-        @for (p of prestamos; track p.id) {
+        @for (p of prestamosFiltrados; track p.id) {
           <tr>
             <td>
               <strong>{{ p.libro.titulo }}</strong
-              ><small>{{ p.libro.autor }}</small>
+              ><small>{{ p.libro.autor }}{{ p.libro.coautores?.length ? ', ' + p.libro.coautores?.join(', ') : '' }}</small>
             </td>
             <td>
               <strong>{{ p.usuario.nombre }} {{ p.usuario.apellido }}</strong
@@ -49,8 +55,8 @@
             <td>{{ p.fechaPrestamo }}</td>
             <td>{{ p.fechaEstimada }}</td>
             <td>
-              <span class="status" [class.returned]="p.fechaDevolucion">{{
-                p.fechaDevolucion ? 'Devuelto' : 'Activo'
+              <span class="status" [class.returned]="estadoPrestamo(p) === 'DEVUELTO'" [class.overdue]="estadoPrestamo(p) === 'VENCIDO'">{{
+                estadoPrestamo(p) === 'DEVUELTO' ? 'Devuelto' : (estadoPrestamo(p) === 'VENCIDO' ? 'Vencido' : 'Activo')
               }}</span>
             </td>
             <td>
@@ -62,7 +68,7 @@
         } @empty {
           @if (!cargando) {
             <tr>
-              <td colspan="6" class="empty">Aún no hay préstamos registrados.</td>
+              <td colspan="6" class="empty">{{prestamos.length ? 'No hay préstamos que coincidan con los filtros.' : 'Aún no hay préstamos registrados.'}}</td>
             </tr>
           }
         }
@@ -80,25 +86,31 @@
       <h2>Registrar préstamo</h2>
       <p>El libro debe estar disponible en el catálogo.</p>
       <form [formGroup]="form" (ngSubmit)="registrar()">
+        <label>Buscar libro<input type="search" [(ngModel)]="filtroLibro" [ngModelOptions]="{standalone: true}" placeholder="Título, autor o ISBN"></label>
         <label
           >Libro disponible<select formControlName="libroId">
             <option value="">Selecciona un libro</option>
-            @for (l of libros; track l.id) {
-              <option [value]="l.id">{{ l.titulo }} · {{ l.autor }}</option>
+            @for (l of librosFiltrados; track l.id) {
+              <option [value]="l.id">{{ l.titulo }} · {{ l.autor }}{{ l.coautores?.length ? ', ' + l.coautores?.join(', ') : '' }}</option>
             }
+            @if (!librosFiltrados.length) {<option disabled>Sin libros disponibles con esa búsqueda</option>}
           </select></label
+        ><label>Buscar lector<input type="search" [(ngModel)]="filtroUsuario" [ngModelOptions]="{standalone: true}" placeholder="Nombre, código o correo"></label
         ><label
           >Lector<select formControlName="usuarioId">
             <option value="">Selecciona un lector</option>
-            @for (u of usuarios; track u.id) {
+            @for (u of usuariosFiltrados; track u.id) {
               <option [value]="u.id">{{ u.nombre }} {{ u.apellido }} · {{ u.codigo }}</option>
             }
+            @if (!usuariosFiltrados.length) {<option disabled>Sin lectores con esa búsqueda</option>}
           </select></label
         ><label
-          >Fecha estimada de devolución<input
+          >Fecha del préstamo<input
             type="date"
             [min]="hoy"
-            formControlName="fechaEstimada" /></label
+            [max]="maxFecha"
+            formControlName="fechaPrestamo" /></label
+        ><p class="loan-due-preview">Devolución prevista (15 días después): <strong>{{ fechaEstimadaAutomatica }}</strong></p
         ><label
           >Observación<textarea
             formControlName="observacion"

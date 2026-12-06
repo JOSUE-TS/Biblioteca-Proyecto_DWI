@@ -51,6 +51,7 @@
   gap: 34px;
   align-items: start;
 }
+.category-layout.category-reader { grid-template-columns: minmax(0, 1fr); }
 .category-form {
   display: grid;
   gap: 16px;

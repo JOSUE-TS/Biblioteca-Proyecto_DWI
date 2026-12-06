@@ -14,13 +14,25 @@
           @if (form.controls.titulo.touched && form.controls.titulo.invalid) {
             <small>El título es obligatorio (máximo 160 caracteres).</small>
           }</label
-        ><label
-          >Autor *<input formControlName="autor" placeholder="Nombre del autor" />
-          @if (form.controls.autor.touched && form.controls.autor.invalid) {
-            <small>El autor es obligatorio.</small>
-          }</label
-        ><label
-          >Categoría<select formControlName="categoriaId">
+        >
+        <div class="author-fields" role="group" aria-label="Autores del libro">
+          <label>Autor *
+            <input formControlName="autor" placeholder="Nombre del autor" />
+            @if (form.controls.autor.touched && form.controls.autor.invalid) {
+              <small>El autor es obligatorio.</small>
+            }
+          </label>
+          @for (nombre of coautores; track $index; let i = $index) {
+            <div class="coauthor-row">
+              <label>Coautor {{ i + 1 }}
+                <input maxlength="120" [value]="nombre" (input)="coautores[i] = $any($event.target).value" />
+              </label>
+              <button class="author-action" type="button" [attr.aria-label]="'Quitar coautor ' + (i + 1)" (click)="coautores.splice(i, 1)">Quitar</button>
+            </div>
+          }
+          <button class="author-action" type="button" (click)="coautores.push('')">+ Añadir otro autor</button>
+        </div>
+        <label>Categoría<select formControlName="categoriaId">
             <option value="">Selecciona una categoría</option>
             @for (c of categorias; track c.id) {
               <option [value]="c.id">{{ c.nombre }}</option>
@@ -78,7 +90,7 @@
         </div>
       </section>
       @if (error) {
-        <div class="error">{{ error }}</div>
+        <div class="error" role="alert">{{ error }}</div>
       }
       <div class="actions">
         <a class="cancel" routerLink="/catalogo">Cancelar</a

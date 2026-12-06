@@ -23,23 +23,13 @@ public class PrestamoControlador {
     }
 
     public record NuevoPrestamo(@NotNull Long libroId, @NotNull Long usuarioId,
-                                @NotNull LocalDate fechaEstimada, String observacion) { }
+                                @NotNull LocalDate fechaPrestamo, String observacion) { }
     public record CambioPrestamo(@NotNull LocalDate fechaEstimada, String observacion) { }
-    public record SolicitudPrestamo(@NotNull Long libroId, @NotNull LocalDate fechaEstimada,
-                                    String observacion) { }
-
     @GetMapping("/mios")
     public List<Prestamo> misPrestamos(Principal principal) {
         var usuario = usuarios.findByEmail(principal.getName()).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
         return servicio.listarPorUsuario(usuario.getId());
-    }
-
-    @PostMapping("/solicitar")
-    public Prestamo solicitar(@Valid @RequestBody SolicitudPrestamo dato, Principal principal) {
-        var usuario = usuarios.findByEmail(principal.getName()).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
-        return servicio.crear(dato.libroId(), usuario.getId(), dato.fechaEstimada(), dato.observacion());
     }
 
     @GetMapping
@@ -50,7 +40,7 @@ public class PrestamoControlador {
     public Prestamo obtener(@PathVariable Long id) { return servicio.obtener(id); }
     @PostMapping
     public Prestamo crear(@Valid @RequestBody NuevoPrestamo dato) {
-        return servicio.crear(dato.libroId(), dato.usuarioId(), dato.fechaEstimada(), dato.observacion());
+        return servicio.crear(dato.libroId(), dato.usuarioId(), dato.fechaPrestamo(), dato.observacion());
     }
     @PutMapping("/{id}")
     public Prestamo actualizar(@PathVariable Long id, @Valid @RequestBody CambioPrestamo dato) {
