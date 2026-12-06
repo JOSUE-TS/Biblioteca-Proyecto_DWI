@@ -41,8 +41,8 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
         this.categorias = d;
         this.cdr.markForCheck();
       },
-      error: () => {
-        this.error = 'No se pudieron cargar las categorías.';
+      error: (e) => {
+        this.error = mensajeError(e, 'No se pudieron cargar las categorías.');
         this.cdr.markForCheck();
       },
     });
@@ -66,8 +66,8 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
           this.portadaActual = b?.portadaUrl ?? null;
           this.cdr.markForCheck();
         },
-        error: () => {
-          this.error = 'No se pudo cargar el libro.';
+        error: (e) => {
+          this.error = mensajeError(e, 'No se pudo cargar el libro.');
           this.cdr.markForCheck();
         },
       });
@@ -105,7 +105,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
         error: (e) => {
           this.cargando = false;
           this.error = libroGuardado
-            ? 'El libro se guardó, pero no se pudo subir la portada. Inténtalo de nuevo editando el libro.'
+            ? `El libro se guardó, pero no se pudo subir la portada: ${mensajeError(e, 'error desconocido.')} Inténtalo de nuevo editando el libro.`
             : e.status === 409
               ? 'Ese ISBN ya está registrado.'
               : mensajeError(e, 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.');

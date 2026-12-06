@@ -1,15 +1,16 @@
 export interface Categoria {
   id: number;
   nombre: string;
-  descripcion?: string;
+  /** Jackson envía null (no omite el campo) cuando el valor no está registrado. */
+  descripcion?: string | null;
 }
 export interface Libro {
   id: number;
   titulo: string;
   autor: string;
-  editorial?: string;
-  isbn?: string;
-  anioPublicacion?: number;
+  editorial?: string | null;
+  isbn?: string | null;
+  anioPublicacion?: number | null;
   disponible: boolean;
   ejemplaresTotales: number;
   ejemplaresDisponibles: number;
@@ -34,7 +35,7 @@ export interface Prestamo {
   fechaPrestamo: string;
   fechaEstimada: string;
   fechaDevolucion?: string | null;
-  observacion?: string;
+  observacion?: string | null;
   /** Calculados por el backend */
   estado: EstadoPrestamo;
   vencido: boolean;

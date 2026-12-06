@@ -1,16 +1,30 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+export const MENSAJES_HTTP = {
+  sinConexion: 'No se pudo conectar con el servidor. Verifica que esté activo.',
+  sinPermiso: 'No tienes permiso para esta acción.',
+  noEncontrado: 'No se encontró el recurso.',
+  errorServidor: 'Ocurrió un error en el servidor. Inténtalo más tarde.',
+} as const;
+
 /**
- * Devuelve el mensaje que envía el backend en {"error": "..."}; si no hay, usa el texto por defecto.
- * Así el usuario ve el motivo exacto (límite de préstamos, multa pendiente, etc.).
+ * Mensaje para mostrar al usuario según la respuesta de la API:
+ * - 0 (o 502/503/504 del proxy): el servidor no responde.
+ * - 403, 404 y 5xx: mensajes fijos.
+ * - Cualquier otro (400, 401, 409…): el campo "error" que envía el backend, que explica el motivo
+ *   exacto (límite de préstamos, multa pendiente, DNI repetido…). Si no viene, el texto por defecto.
  */
 export function mensajeError(e: unknown, porDefecto: string): string {
-  if (e instanceof HttpErrorResponse) {
-    const cuerpo = e.error as { error?: unknown } | string | null;
-    if (cuerpo && typeof cuerpo === 'object' && typeof cuerpo.error === 'string' && cuerpo.error) {
-      return cuerpo.error;
-    }
-    if (e.status === 0) return 'No se pudo conectar con el servidor. Verifica que esté activo.';
+  if (!(e instanceof HttpErrorResponse)) return porDefecto;
+  if (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504) {
+    return MENSAJES_HTTP.sinConexion;
+  }
+  if (e.status === 403) return MENSAJES_HTTP.sinPermiso;
+  if (e.status === 404) return MENSAJES_HTTP.noEncontrado;
+  if (e.status >= 500) return MENSAJES_HTTP.errorServidor;
+  const cuerpo = e.error as { error?: unknown } | string | null;
+  if (cuerpo && typeof cuerpo === 'object' && typeof cuerpo.error === 'string' && cuerpo.error) {
+    return cuerpo.error;
   }
   return porDefecto;
 }

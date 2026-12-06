@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../servicios/auth.service';
+import { environment } from '../../environments/environment';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
@@ -11,7 +12,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem('biblioteca_token');
   const esAcceso = req.url.endsWith('/auth/login') || req.url.endsWith('/auth/registro');
   const peticion =
-    token && req.url.startsWith('/api/') && !esAcceso
+    // Solo se envía el token a nuestra API, nunca a otros dominios.
+    token && req.url.startsWith(`${environment.apiUrl}/`) && !esAcceso
       ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
       : req;
   return next(peticion).pipe(

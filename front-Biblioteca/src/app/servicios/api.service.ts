@@ -12,12 +12,13 @@ import {
   ResumenCatalogo,
   Usuario,
 } from '../modelos/modelos';
+import { environment } from '../../environments/environment';
 type LibroPayload = Omit<Partial<Libro>, 'categoria'> & { categoria?: { id: number } | null };
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = '/api';
+  private readonly base = environment.apiUrl;
 
   // ---- Libros ----
   libros() {

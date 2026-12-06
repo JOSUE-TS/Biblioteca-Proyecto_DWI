@@ -38,8 +38,8 @@ export class GestionCategoriasComponent implements OnInit {
         this.cargando = false;
         this.cdr.markForCheck();
       },
-      error: () => {
-        this.error = 'No se pudieron cargar las categorías.';
+      error: (e) => {
+        this.error = mensajeError(e, 'No se pudieron cargar las categorías.');
         this.cargando = false;
         this.cdr.markForCheck();
       },
