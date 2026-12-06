@@ -42,8 +42,15 @@ export class ApiService {
   resumenCatalogo() {
     return this.http.get<ResumenCatalogo>(`${this.base}/libros/resumen`);
   }
-  urlPortada(portadaUrl?: string | null): string | null {
-    return portadaUrl ? `${this.base}${portadaUrl}` : null;
+  /**
+   * URL de la imagen de portada (GET /libros/{id}/portada?v=..., pública para usarla en <img>),
+   * o null si el libro no tiene. El parámetro v cambia al reemplazar la portada, así el navegador
+   * no muestra la versión anterior guardada en caché.
+   */
+  urlPortada(libro?: Pick<Libro, 'tienePortada' | 'portadaUrl'> | null): string | null {
+    const url = libro?.tienePortada ? libro.portadaUrl : null;
+    // Las URLs antiguas (/uploads/portadas/...) que aún no se migraron no se muestran.
+    return url?.startsWith('/libros/') ? `${this.base}${url}` : null;
   }
   subirPortada(id: number, archivo: File) {
     const datos = new FormData();

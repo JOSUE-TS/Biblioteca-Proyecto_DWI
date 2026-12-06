@@ -25,7 +25,10 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
   errorPortada = '';
   archivoPortada: File | null = null;
   vistaPreviaPortada: string | null = null;
+  /** URL de la portada guardada en la base (null si el libro no tiene). */
   portadaActual: string | null = null;
+  /** El administrador pidió quitar la portada actual; se aplica al guardar. */
+  quitarPortada = false;
   form = this.fb.nonNullable.group({
     titulo: ['', [Validators.required, Validators.maxLength(160)]],
     autor: ['', [Validators.required, Validators.maxLength(120)]],
@@ -63,7 +66,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
               categoriaId: b.categoria?.id.toString() || '',
             });
           else this.error = 'El libro solicitado no existe.';
-          this.portadaActual = b?.portadaUrl ?? null;
+          this.portadaActual = this.api.urlPortada(b);
           this.cdr.markForCheck();
         },
         error: (e) => {
@@ -97,7 +100,9 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
         switchMap((guardado) =>
           this.archivoPortada
             ? this.api.subirPortada(guardado.id, this.archivoPortada)
-            : of(guardado),
+            : this.quitarPortada && this.portadaActual
+              ? this.api.quitarPortada(guardado.id)
+              : of(guardado),
         ),
       )
       .subscribe({
@@ -105,7 +110,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
         error: (e) => {
           this.cargando = false;
           this.error = libroGuardado
-            ? `El libro se guardó, pero no se pudo subir la portada: ${mensajeError(e, 'error desconocido.')} Inténtalo de nuevo editando el libro.`
+            ? `El libro se guardó, pero no se pudo actualizar la portada: ${mensajeError(e, 'error desconocido.')} Inténtalo de nuevo editando el libro.`
             : e.status === 409
               ? 'Ese ISBN ya está registrado.'
               : mensajeError(e, 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.');
@@ -132,6 +137,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
     }
     this.liberarVistaPrevia();
     this.archivoPortada = archivo;
+    this.quitarPortada = false; // la nueva imagen reemplaza a la actual
     this.vistaPreviaPortada = URL.createObjectURL(archivo);
     this.errorPortada = '';
   }
@@ -143,7 +149,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
   }
 
   get fuentePortada(): string | null {
-    return this.vistaPreviaPortada ?? this.api.urlPortada(this.portadaActual);
+    return this.vistaPreviaPortada ?? (this.quitarPortada ? null : this.portadaActual);
   }
 
   ngOnDestroy(): void {

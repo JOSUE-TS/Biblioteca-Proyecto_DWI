@@ -74,6 +74,8 @@ public class SeguridadConfiguracion {
                         // /error debe ser público para que un 403 no se convierta en 401 (cierre de sesión en el frontend).
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/registro").permitAll()
+                        // Imagen de portada: pública para que <img src> funcione sin token. Solo GET.
+                        .requestMatchers(HttpMethod.GET, "/libros/*/portada").permitAll()
                         .requestMatchers(HttpMethod.GET, "/libros", "/libros/**", "/categorias", "/categorias/**")
                         .hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers(HttpMethod.GET, "/prestamos/mios", "/prestamos/reglas")
@@ -85,7 +87,6 @@ public class SeguridadConfiguracion {
                         .requestMatchers(HttpMethod.PUT, "/reservas/*/cancelar").hasAnyRole("ADMIN", "LECTOR")
                         // Perfil propio: ver datos, editar nombre y cambiar contraseña.
                         .requestMatchers("/perfil", "/perfil/**").hasAnyRole("ADMIN", "LECTOR")
-                        .requestMatchers("/uploads/portadas/**").permitAll()
                         .requestMatchers("/libros", "/libros/**", "/categorias", "/categorias/**",
                                 "/usuarios", "/usuarios/**", "/prestamos", "/prestamos/**",
                                 "/reservas", "/reservas/**", "/reportes", "/reportes/**")

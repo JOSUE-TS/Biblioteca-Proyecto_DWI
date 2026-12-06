@@ -156,8 +156,8 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
       .toUpperCase();
   }
 
-  urlPortada(portadaUrl?: string | null): string | null {
-    return this.api.urlPortada(portadaUrl);
+  urlPortada(libro: Libro): string | null {
+    return this.api.urlPortada(libro);
   }
 
   solicitarPrestamo(): void {

@@ -85,10 +85,10 @@
             [class.cover-alt]="$index % 3 === 1"
             [class.cover-dark]="$index % 3 === 2"
           >
-            @if (libro.portadaUrl) {
+            @if (urlPortada(libro); as portada) {
               <img
                 class="cover-image"
-                [src]="urlPortada(libro.portadaUrl)"
+                [src]="portada"
                 [alt]="'Portada de ' + libro.titulo"
               />
             } @else {
@@ -163,7 +163,7 @@
     <section class="detail-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'Ficha de ' + seleccionado.titulo" (click)="$event.stopPropagation()">
       <button class="detail-close" type="button" aria-label="Cerrar ficha" (click)="seleccionado = null">×</button>
       <div class="detail-cover">
-        @if (seleccionado.portadaUrl) { <img [src]="urlPortada(seleccionado.portadaUrl)" [alt]="'Portada de ' + seleccionado.titulo" /> }
+        @if (urlPortada(seleccionado); as portada) { <img [src]="portada" [alt]="'Portada de ' + seleccionado.titulo" /> }
         @else { <span>{{ iniciales(seleccionado.titulo) }}</span> }
       </div>
       <div class="detail-copy">

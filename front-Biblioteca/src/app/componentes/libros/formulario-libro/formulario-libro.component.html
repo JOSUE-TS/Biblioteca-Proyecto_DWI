@@ -71,6 +71,15 @@
             <button type="button" class="cover-reset" (click)="quitarSeleccionPortada(portadaFile)">
               Quitar selección
             </button>
+          } @else if (portadaActual && !quitarPortada) {
+            <button type="button" class="cover-reset" (click)="quitarPortada = true">
+              Quitar portada actual
+            </button>
+          } @else if (quitarPortada) {
+            <small>La portada se quitará al guardar.</small>
+            <button type="button" class="cover-reset" (click)="quitarPortada = false">
+              Conservar portada
+            </button>
           }
           @if (errorPortada) {
             <small class="cover-error">{{ errorPortada }}</small>

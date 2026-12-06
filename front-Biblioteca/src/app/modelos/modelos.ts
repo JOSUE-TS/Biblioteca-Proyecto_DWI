@@ -14,7 +14,9 @@ export interface Libro {
   disponible: boolean;
   ejemplaresTotales: number;
   ejemplaresDisponibles: number;
+  /** /libros/{id}/portada?v=... (la imagen está en MySQL) o null si no tiene portada. */
   portadaUrl?: string | null;
+  tienePortada: boolean;
   categoria?: Categoria | null;
 }
 export interface Usuario {

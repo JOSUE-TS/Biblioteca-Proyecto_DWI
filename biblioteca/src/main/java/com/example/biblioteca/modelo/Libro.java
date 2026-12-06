@@ -1,5 +1,6 @@
 package com.example.biblioteca.modelo;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 
@@ -23,6 +24,11 @@ public class Libro {
     private Integer ejemplaresTotales;
     @Column(name = "ejemplares_disponibles")
     private Integer ejemplaresDisponibles;
+    /**
+     * URL pública de la portada guardada en la tabla "portada" (/libros/{id}/portada?v=...),
+     * o null si no tiene. Solo lectura en el JSON: la cambia PortadaServicio, nunca el cliente.
+     */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @Column(name = "portada_url", length = 500)
     private String portadaUrl;
 
@@ -44,6 +50,9 @@ public class Libro {
     public void setAnioPublicacion(Integer anioPublicacion) { this.anioPublicacion = anioPublicacion; }
     public String getPortadaUrl() { return portadaUrl; }
     public void setPortadaUrl(String portadaUrl) { this.portadaUrl = portadaUrl; }
+    /** Se envía en el JSON como "tienePortada" para que Angular sepa si debe mostrar la imagen. */
+    @JsonProperty(value = "tienePortada", access = JsonProperty.Access.READ_ONLY)
+    public boolean tienePortada() { return portadaUrl != null; }
     public boolean isDisponible() { return disponible; }
     public void setDisponible(boolean disponible) { this.disponible = disponible; }
     public int getEjemplaresTotales() { return ejemplaresTotales == null ? 1 : ejemplaresTotales; }

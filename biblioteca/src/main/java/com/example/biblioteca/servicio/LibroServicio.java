@@ -6,6 +6,7 @@ import com.example.biblioteca.modelo.Libro;
 import com.example.biblioteca.modelo.Reserva;
 import com.example.biblioteca.repositorio.CategoriaRepositorio;
 import com.example.biblioteca.repositorio.LibroRepositorio;
+import com.example.biblioteca.repositorio.PortadaRepositorio;
 import com.example.biblioteca.repositorio.PrestamoRepositorio;
 import com.example.biblioteca.repositorio.ReservaRepositorio;
 import java.util.List;
@@ -27,15 +28,17 @@ public class LibroServicio {
     private final PrestamoRepositorio prestamos;
     private final ReservaRepositorio reservasRepo;
     private final ReservaServicio reservas;
+    private final PortadaRepositorio portadas;
 
     public LibroServicio(LibroRepositorio libros, CategoriaRepositorio categorias,
                          PrestamoRepositorio prestamos, ReservaRepositorio reservasRepo,
-                         ReservaServicio reservas) {
+                         ReservaServicio reservas, PortadaRepositorio portadas) {
         this.libros = libros;
         this.categorias = categorias;
         this.prestamos = prestamos;
         this.reservasRepo = reservasRepo;
         this.reservas = reservas;
+        this.portadas = portadas;
     }
 
     public List<Libro> listar() { return libros.findAll(Sort.by("titulo")); }
@@ -86,6 +89,7 @@ public class LibroServicio {
         dato.setEjemplaresTotales(cantidad);
         dato.setEjemplaresDisponibles(cantidad);
         dato.setDisponible(true);
+        dato.setPortadaUrl(null); // la portada se sube después con POST /libros/{id}/portada
         normalizarIsbn(dato);
         verificarCategoria(dato);
         return libros.save(dato);
@@ -119,12 +123,6 @@ public class LibroServicio {
         return libros.save(actual);
     }
 
-    public Libro actualizarPortada(Long id, String portadaUrl) {
-        Libro actual = obtener(id);
-        actual.setPortadaUrl(portadaUrl);
-        return libros.save(actual);
-    }
-
     @Transactional
     public void eliminar(Long id) {
         Libro libro = obtener(id);
@@ -143,6 +141,7 @@ public class LibroServicio {
                             + " Cancélalas primero.");
         }
         reservasRepo.deleteByLibroId(id);
+        portadas.eliminarPorLibro(id); // antes que el libro, por la clave foránea portada.libro_id
         libros.delete(libro);
     }
 

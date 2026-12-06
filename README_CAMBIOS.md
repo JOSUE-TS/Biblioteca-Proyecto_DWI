@@ -122,12 +122,13 @@ No hace falta tocar MySQL a mano. Los préstamos antiguos se leen como "sin mult
 
 ## 10. Pruebas
 
-Hay 50 pruebas unitarias nuevas en `biblioteca/src/test/java/com/example/biblioteca/servicio/`. Cubren:
+Hay 60 pruebas unitarias en `biblioteca/src/test/java/com/example/biblioteca/servicio/`. Cubren:
 
 - Reglas de préstamo, multas y devoluciones.
 - Reservas.
 - Protecciones de usuarios.
 - Eliminaciones.
+- Portadas: guardar, reemplazar, eliminar y rechazar tipo o tamaño inválido.
 
 No necesitan base de datos:
 
@@ -137,3 +138,39 @@ cd biblioteca
 ```
 
 La prueba original `BibliotecaApplicationTests` (que arranca toda la aplicación) sigue necesitando MySQL encendido.
+
+## 11. Portadas guardadas en MySQL
+
+Las portadas ya no se guardan como archivos en `uploads/portadas`. Ahora están en la tabla `portada`:
+
+| Columna | Contenido |
+|---|---|
+| `libro_id` | Libro al que pertenece (único: una portada por libro) |
+| `datos` | La imagen (`LONGBLOB`) |
+| `tipo_contenido` | `image/jpeg`, `image/png` o `image/webp`, detectado por el contenido del archivo |
+| `tamano`, `fecha_subida` | Tamaño en bytes y fecha de la última subida |
+
+`Libro` no apunta a `Portada`, así que el catálogo nunca carga las imágenes. El JSON de cada libro trae:
+
+- `portadaUrl`: `/libros/{id}/portada?v=...`, o `null` si no tiene portada.
+- `tienePortada`: `true` o `false`.
+
+El valor `v` cambia cada vez que se reemplaza la portada, para que el navegador no muestre la anterior.
+
+| Endpoint | Acceso | Qué hace |
+|---|---|---|
+| `POST /libros/{id}/portada` (multipart, campo `archivo`) | ADMIN | Guarda o reemplaza la portada. Máximo 5 MB, solo JPG, PNG o WEBP. |
+| `GET /libros/{id}/portada` | Público | Devuelve la imagen. Con `?v=` se guarda en caché un año. Responde 404 si no hay portada. |
+| `DELETE /libros/{id}/portada` | ADMIN | Quita la portada. |
+| `DELETE /libros/{id}` | ADMIN | Elimina el libro y también su portada. |
+
+**Migración.** Al arrancar, `MigracionPortadas` busca libros cuya `portadaUrl` aún empieza con `/uploads/portadas/`. Copia esas imágenes a la tabla `portada` y cambia la URL. Como la URL cambia, en los siguientes arranques ya no hay nada que migrar. Busca los archivos en `uploads/portadas` de la raíz del proyecto y en `biblioteca/uploads/portadas`, porque la carpeta depende de dónde se arrancó el backend. Los archivos originales no se borran; cuando compruebes que las portadas se ven bien, puedes eliminar esas carpetas.
+
+**Clases eliminadas.** `AlmacenPortadas` y `ConfiguracionRecursosPortadas` se eliminaron, y `/uploads/portadas/**` ya no es una ruta pública.
+
+**Requisito de MySQL.** MySQL rechaza cualquier consulta mayor que `max_allowed_packet`, y XAMPP trae 1 MB. Para guardar portadas de hasta 5 MB:
+
+1. En `C:\xampp\mysql\bin\my.ini`, en la sección `[mysqld]`, cambia `max_allowed_packet=1M` por `max_allowed_packet=16M`.
+2. Reinicia MySQL.
+
+Si no lo cambias, el backend lo avisa al arrancar, y al subir una imagen grande responde: "La base de datos no acepta una imagen tan grande".

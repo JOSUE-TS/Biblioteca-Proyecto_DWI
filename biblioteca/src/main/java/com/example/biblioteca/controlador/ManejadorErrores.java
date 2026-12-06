@@ -97,8 +97,22 @@ public class ManejadorErrores {
         if (ex instanceof ErrorResponse respuesta && respuesta.getStatusCode().is4xxClientError()) {
             return error(respuesta.getStatusCode(), mensajeCliente(respuesta.getStatusCode()));
         }
+        if (causadoPorPaqueteGrande(ex)) {
+            log.error("MySQL rechazó la consulta por max_allowed_packet. Súbelo a 16M en my.ini ([mysqld]).", ex);
+            return error(HttpStatus.BAD_REQUEST,
+                    "La base de datos no acepta una imagen tan grande. Usa una imagen más liviana.");
+        }
         log.error("Error no controlado", ex);
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "Ocurrió un error interno. Inténtalo más tarde.");
+    }
+
+    /** PacketTooBigException del driver de MySQL (se compara por nombre: el driver es de runtime). */
+    private static boolean causadoPorPaqueteGrande(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t.getClass().getSimpleName().equals("PacketTooBigException")) return true;
+            if (t.getCause() == t) break;
+        }
+        return false;
     }
 
     private static String mensajeCliente(HttpStatusCode estado) {

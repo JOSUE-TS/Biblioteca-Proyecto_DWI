@@ -21,6 +21,9 @@ public interface LibroRepositorio extends JpaRepository<Libro, Long> {
 
     long countByCategoriaId(Long categoriaId);
 
+    /** Libros con portada antigua en disco (/uploads/portadas/...), para migrarla a MySQL. */
+    List<Libro> findByPortadaUrlStartingWith(String prefijo);
+
     /** Catálogo paginado con búsqueda por texto, categoría (-1 = todas) y disponibilidad. */
     @Query(value = "select l from Libro l left join l.categoria c where "
             + "(:q = '' or lower(l.titulo) like :q or lower(l.autor) like :q "
