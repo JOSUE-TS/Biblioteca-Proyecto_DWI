@@ -1,5 +1,7 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ApiService } from '../../../servicios/api.service';
 import {
   fechaLocal,
@@ -29,11 +31,13 @@ type FiltroEstado =
   | 'VENCIDOS'
   | 'DEVUELTOS'
   | 'ANULADOS'
-  | 'MULTAS';
+  | 'MULTAS'
+  | 'MULTAS_PAGADAS'
+  | 'CON_MULTA';
 
 @Component({
   selector: 'app-gestion-prestamos',
-  imports: [ReactiveFormsModule, PaginadorComponent],
+  imports: [ReactiveFormsModule, RouterLink, PaginadorComponent],
   templateUrl: './gestion-prestamos.component.html',
   styleUrl: './gestion-prestamos.component.scss',
 })
@@ -41,6 +45,8 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private fb = inject(FormBuilder);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly ruta = inject(ActivatedRoute);
+  private suscripcionRuta?: Subscription;
 
   readonly soles = soles;
   readonly formatoFecha = formatoFecha;
@@ -80,6 +86,17 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
 
   busqueda = '';
   estado: FiltroEstado = 'TODOS';
+  /** Historial de un lector (llega desde Lectores con ?lectorId=..&lector=..). */
+  lectorId: number | null = null;
+  lectorNombre = '';
+  /** Filtro por fecha del préstamo: año y, opcional, mes (1-12). */
+  anio: number | null = null;
+  mes: number | null = null;
+  readonly anios = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+  readonly meses = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ];
   pagina = 0;
   readonly tamano = 10;
   total = 0;
@@ -141,7 +158,14 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       },
     });
-    this.cargar();
+    this.suscripcionRuta = this.ruta.queryParamMap.subscribe((params) => {
+      const id = Number(params.get('lectorId'));
+      this.lectorId = Number.isInteger(id) && id > 0 ? id : null;
+      this.lectorNombre = this.lectorId != null ? (params.get('lector') ?? '') : '';
+      if (this.lectorId != null) this.vista = 'prestamos';
+      this.pagina = 0;
+      this.cargar();
+    });
     this.cargarIndicadores();
     this.cargarReservas();
     this.cargarPorEntregar();
@@ -151,6 +175,7 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearTimeout(this.temporizador);
     clearTimeout(this.temporizadorReservas);
+    this.suscripcionRuta?.unsubscribe();
   }
 
   // ---- Carga de datos ----
@@ -158,7 +183,15 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   cargar(): void {
     this.cargando = true;
     this.api
-      .prestamosPagina({ q: this.busqueda, estado: this.estado, pagina: this.pagina, tamano: this.tamano })
+      .prestamosPagina({
+        q: this.busqueda,
+        estado: this.estado,
+        lectorId: this.lectorId,
+        anio: this.anio,
+        mes: this.anio != null ? this.mes : null,
+        pagina: this.pagina,
+        tamano: this.tamano,
+      })
       .subscribe({
         next: (p) => {
           this.prestamos = p.contenido;
@@ -304,6 +337,15 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
       this.pagina = 0;
       this.cargar();
     }, 300);
+  }
+
+  /** Cambia el año o el mes del filtro de fecha ('' = todos). Sin año, el mes no se aplica. */
+  filtrarFecha(campo: 'anio' | 'mes', valor: string): void {
+    const n = valor === '' ? null : Number(valor);
+    if (campo === 'anio') this.anio = n;
+    else this.mes = n;
+    this.pagina = 0;
+    this.cargar();
   }
 
   filtrar(estado: FiltroEstado): void {

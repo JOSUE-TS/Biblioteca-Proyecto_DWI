@@ -68,6 +68,12 @@
       </svg>
     </button>
   </div>
+  @if (filtroOrigen) {
+    <p class="origin-filter" role="status">
+      Libros de <strong>{{ filtroOrigen }}</strong> ·
+      <a routerLink="/catalogo">Ver todo el catálogo</a>
+    </p>
+  }
   @if (mensaje) {
     <p class="notice success">{{ mensaje }}</p>
   }
@@ -168,8 +174,26 @@
       </div>
       <div class="detail-copy">
         <span class="category">{{ seleccionado.categoria?.nombre || 'General' }}</span>
-        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">{{ seleccionado.autoresTexto }}</p>
-        <dl><div><dt>Editorial</dt><dd>{{ seleccionado.editorial || 'Sin registrar' }}</dd></div>
+        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">
+          @for (autor of seleccionado.autores; track autor.id; let ultimo = $last) {
+            <a
+              [routerLink]="['/catalogo']"
+              [queryParams]="{ autorId: autor.id, autor: autor.nombre }"
+              title="Ver todos los libros de {{ autor.nombre }}"
+              >{{ autor.nombre }}</a
+            >@if (!ultimo) {<span>, </span>}
+          } @empty {
+            {{ seleccionado.autoresTexto }}
+          }
+        </p>
+        <dl><div><dt>Editorial</dt><dd>
+          @if (seleccionado.editorial) {
+            <a [routerLink]="['/catalogo']" [queryParams]="{ editorial: seleccionado.editorial }"
+              title="Ver todos los libros de esta editorial">{{ seleccionado.editorial }}</a>
+          } @else {
+            Sin registrar
+          }
+        </dd></div>
           <div><dt>Año</dt><dd>{{ seleccionado.anioPublicacion || 'Sin registrar' }}</dd></div>
           <div><dt>ISBN</dt><dd>{{ seleccionado.isbn || 'Sin registrar' }}</dd></div>
           <div><dt>Disponibilidad</dt><dd>{{ seleccionado.ejemplaresDisponibles }} de {{ seleccionado.ejemplaresTotales }} ejemplares disponibles</dd></div>

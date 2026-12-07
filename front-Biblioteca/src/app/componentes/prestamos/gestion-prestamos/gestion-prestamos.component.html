@@ -56,6 +56,12 @@
   </div>
 
   @if (vista === 'prestamos') {
+    @if (lectorId != null) {
+      <p class="history-note" role="status">
+        Historial de préstamos de <strong>{{ lectorNombre || 'este lector' }}</strong> ·
+        <a routerLink="/prestamos">Ver todos los préstamos</a>
+      </p>
+    }
     <div class="filter-bar">
       <input
         type="search"
@@ -69,6 +75,23 @@
           <button type="button" [class.active]="estado === f.valor" (click)="filtrar(f.valor)">{{ f.texto }}</button>
         }
       </div>
+      <select aria-label="Filtrar por año del préstamo" (change)="filtrarFecha('anio', $any($event.target).value)">
+        <option value="" [selected]="anio == null">Todos los años</option>
+        @for (a of anios; track a) {
+          <option [value]="a" [selected]="anio === a">{{ a }}</option>
+        }
+      </select>
+      <select
+        aria-label="Filtrar por mes del préstamo"
+        [disabled]="anio == null"
+        [title]="anio == null ? 'Elige primero un año' : ''"
+        (change)="filtrarFecha('mes', $any($event.target).value)"
+      >
+        <option value="" [selected]="mes == null">Todos los meses</option>
+        @for (m of meses; track $index) {
+          <option [value]="$index + 1" [selected]="mes === $index + 1">{{ m }}</option>
+        }
+      </select>
     </div>
     <div class="table-wrap">
       <table>
@@ -157,7 +180,7 @@
             @if (!cargando) {
               <tr>
                 <td colspan="7" class="empty">
-                  {{ busqueda || estado !== 'TODOS' ? 'Ningún préstamo coincide con la búsqueda o el filtro.' : 'Aún no hay préstamos registrados.' }}
+                  {{ busqueda || estado !== 'TODOS' || anio != null || lectorId != null ? 'Ningún préstamo coincide con la búsqueda o el filtro.' : 'Aún no hay préstamos registrados.' }}
                 </td>
               </tr>
             }

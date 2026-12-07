@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ApiService } from '../../../servicios/api.service';
 import { AuthService } from '../../../servicios/auth.service';
 import { formatoFecha, mensajeError } from '../../../servicios/utilidades';
@@ -16,6 +17,8 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly auth = inject(AuthService);
+  private readonly ruta = inject(ActivatedRoute);
+  private suscripcionRuta?: Subscription;
 
   /** Libros de la página actual (el filtrado y la paginación se hacen en el servidor). */
   filtrados: Libro[] = [];
@@ -25,6 +28,10 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
   busqueda = '';
   filtro = 'todos';
   categoriaFiltro = 'todas';
+  /** Filtros que llegan por la URL (?autorId=..&autor=.. o ?editorial=..): "libros de un autor / editorial". */
+  autorId: number | null = null;
+  autorNombre = '';
+  editorialFiltro = '';
   pagina = 0;
   readonly tamano = 12;
   total = 0;
@@ -50,8 +57,23 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
     return this.resumen?.titulos ?? 0;
   }
 
+  /** Texto del aviso "Libros de ...", o '' si no hay filtro de autor ni de editorial. */
+  get filtroOrigen(): string {
+    if (this.autorId != null) return this.autorNombre || 'este autor';
+    return this.editorialFiltro;
+  }
+
   ngOnInit(): void {
-    this.cargar();
+    // Cada cambio de ?autorId / ?editorial vuelve a la primera página con ese filtro.
+    this.suscripcionRuta = this.ruta.queryParamMap.subscribe((params) => {
+      const id = Number(params.get('autorId'));
+      this.autorId = Number.isInteger(id) && id > 0 ? id : null;
+      this.autorNombre = this.autorId != null ? (params.get('autor') ?? '') : '';
+      this.editorialFiltro = this.autorId == null ? (params.get('editorial') ?? '').trim() : '';
+      this.seleccionado = null;
+      this.pagina = 0;
+      this.cargar();
+    });
     this.api.categorias().subscribe({
       next: (categorias) => {
         this.categorias = categorias;
@@ -70,6 +92,7 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.temporizador);
+    this.suscripcionRuta?.unsubscribe();
   }
 
   cargar(): void {
@@ -79,6 +102,8 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
         q: this.busqueda,
         estado: this.filtro,
         categoriaId: this.categoriaFiltro === 'todas' ? null : Number(this.categoriaFiltro),
+        autorId: this.autorId,
+        editorial: this.editorialFiltro,
         pagina: this.pagina,
         tamano: this.tamano,
       })

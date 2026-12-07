@@ -1,0 +1,105 @@
+<section class="loans-page">
+  <div class="heading">
+    <div>
+      <h1>Multas</h1>
+      <p>Multas por devolución tardía y su cobro. Se calculan al devolver el libro.</p>
+    </div>
+  </div>
+  <div class="loan-stats">
+    <article>
+      <small>POR COBRAR</small
+      ><strong [class.alert-number]="(indicadores?.multasPendientes ?? 0) > 0">{{
+        indicadores ? soles(indicadores.multasPendientes) : '—'
+      }}</strong>
+    </article>
+    <article>
+      <small>COBRADAS</small><strong>{{ indicadores ? soles(indicadores.multasCobradas) : '—' }}</strong>
+    </article>
+  </div>
+  @if (ok) {
+    <div class="ok">{{ ok }}</div>
+  }
+  @if (error) {
+    <div class="error">{{ error }}</div>
+  }
+
+  <div class="filter-bar">
+    <input
+      type="search"
+      placeholder="Buscar por libro, lector, DNI o código"
+      aria-label="Buscar multas"
+      [value]="busqueda"
+      (input)="buscar($any($event.target).value)"
+    />
+    <div class="filter-tabs" role="group" aria-label="Filtrar multas">
+      @for (f of filtros; track f.valor) {
+        <button type="button" [class.active]="estado === f.valor" (click)="filtrar(f.valor)">{{ f.texto }}</button>
+      }
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>LIBRO</th>
+          <th>LECTOR</th>
+          <th>DEBÍA DEVOLVER</th>
+          <th>DEVUELTO</th>
+          <th>RETRASO</th>
+          <th>MULTA</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (cargando) {
+          <tr><td colspan="7">Cargando multas…</td></tr>
+        } @else {
+          @for (p of multas; track p.id) {
+            <tr>
+              <td>{{ p.libro.titulo }}</td>
+              <td>
+                <a
+                  class="row-link"
+                  [routerLink]="['/prestamos']"
+                  [queryParams]="{ lectorId: p.lector.id, lector: p.lector.apellidos + ', ' + p.lector.nombres }"
+                  title="Ver el historial de este lector"
+                  >{{ p.lector.nombreCompleto }}</a
+                ><br /><small>{{ p.lector.codigo }}{{ p.lector.dni ? ' · DNI ' + p.lector.dni : '' }}</small>
+              </td>
+              <td>{{ formatoFecha(p.fechaEstimada) }}</td>
+              <td>{{ p.fechaDevolucion ? formatoFecha(p.fechaDevolucion) : 'Aún no' }}</td>
+              <td>{{ p.diasRetraso }} {{ p.diasRetraso === 1 ? 'día' : 'días' }}</td>
+              <td>
+                <span class="fine" [class.paid]="p.multaPagada">{{ soles(p.multa) }}</span>
+                @if (p.multaPagada) {
+                  <br /><small>Pagada {{ formatoFecha(p.fechaPagoMulta) }}</small>
+                }
+              </td>
+              <td>
+                @if (p.multaPendiente) {
+                  <div class="row-actions">
+                    <button type="button" (click)="pagar(p)">Registrar pago</button>
+                  </div>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7">
+                {{ busqueda ? 'Ninguna multa coincide con la búsqueda.' : estado === 'MULTAS' ? 'No hay multas por cobrar.' : 'No hay multas registradas.' }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-paginador
+    [pagina]="pagina"
+    [totalPaginas]="totalPaginas"
+    [total]="total"
+    [tamano]="tamano"
+    etiqueta="multas"
+    (cambiar)="irAPagina($event)"
+  />
+</section>

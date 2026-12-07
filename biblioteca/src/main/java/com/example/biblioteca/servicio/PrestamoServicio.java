@@ -33,7 +33,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PrestamoServicio {
     private static final Set<String> ESTADOS = Set.of(
-            "TODOS", "POR_RECOGER", "ACTIVOS", "POR_VENCER", "VENCIDOS", "DEVUELTOS", "ANULADOS", "MULTAS");
+            "TODOS", "POR_RECOGER", "ACTIVOS", "POR_VENCER", "VENCIDOS", "DEVUELTOS", "ANULADOS", "MULTAS",
+            "MULTAS_PAGADAS", "CON_MULTA");
 
     private final PrestamoRepositorio prestamos;
     private final LibroRepositorio libros;
@@ -76,18 +77,38 @@ public class PrestamoServicio {
 
     /**
      * Búsqueda paginada con filtro por estado: TODOS, POR_RECOGER, ACTIVOS, POR_VENCER, VENCIDOS,
-     * DEVUELTOS, ANULADOS (cancelados o expirados) o MULTAS.
+     * DEVUELTOS, ANULADOS (cancelados o expirados), MULTAS (pendientes), MULTAS_PAGADAS o CON_MULTA.
      */
     @Transactional
     public Pagina<Prestamo> buscar(String texto, String estado, int pagina, int tamano) {
+        return buscar(texto, estado, null, null, null, pagina, tamano);
+    }
+
+    /**
+     * Igual que {@link #buscar(String, String, int, int)} con filtros opcionales: lector (historial de un
+     * lector desde el panel) y año / mes del préstamo. Un mes sin año se ignora.
+     */
+    @Transactional
+    public Pagina<Prestamo> buscar(String texto, String estado, Long lectorId, Integer anio, Integer mes,
+                                   int pagina, int tamano) {
         expirarSolicitudes();
+        LocalDate desde = LocalDate.of(1900, 1, 1);
+        LocalDate hasta = LocalDate.of(9999, 12, 31);
+        boolean sinFecha = anio == null;
+        if (anio != null) {
+            if (anio < 1900 || anio > 9999) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Año no válido");
+            if (mes != null && (mes < 1 || mes > 12)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mes no válido");
+            desde = mes == null ? LocalDate.of(anio, 1, 1) : LocalDate.of(anio, mes, 1);
+            hasta = mes == null ? LocalDate.of(anio, 12, 31) : desde.withDayOfMonth(desde.lengthOfMonth());
+        }
         String filtro = estado == null ? "TODOS" : estado.trim().toUpperCase(Locale.ROOT);
         if (!ESTADOS.contains(filtro)) filtro = "TODOS";
         String q = texto == null || texto.isBlank() ? "" : "%" + texto.trim().toLowerCase(Locale.ROOT) + "%";
         var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano),
                 Sort.by(Sort.Direction.DESC, "id"));
         LocalDate hoy = LocalDate.now();
-        return Pagina.de(prestamos.buscar(q, filtro, hoy, reglas.limiteAviso(hoy), orden));
+        return Pagina.de(prestamos.buscar(q, filtro, hoy, reglas.limiteAviso(hoy),
+                lectorId == null ? -1L : lectorId, sinFecha, desde, hasta, orden));
     }
 
     public Prestamo obtener(Long id) {

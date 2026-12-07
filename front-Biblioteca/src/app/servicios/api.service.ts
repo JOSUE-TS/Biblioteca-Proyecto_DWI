@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import {
   Autor,
   Categoria,
+  Editorial,
   EstadoLector,
   FiltroReserva,
   LectorDeudor,
@@ -61,6 +62,8 @@ export class ApiService {
     q?: string;
     categoriaId?: number | null;
     estado?: string;
+    autorId?: number | null;
+    editorial?: string;
     pagina?: number;
     tamano?: number;
   }) {
@@ -70,7 +73,17 @@ export class ApiService {
       .set('pagina', filtro.pagina ?? 0)
       .set('tamano', filtro.tamano ?? 12);
     if (filtro.categoriaId != null) params = params.set('categoriaId', filtro.categoriaId);
+    if (filtro.autorId != null) params = params.set('autorId', filtro.autorId);
+    if (filtro.editorial) params = params.set('editorial', filtro.editorial);
     return this.http.get<Pagina<Libro>>(`${this.base}/libros/pagina`, { params });
+  }
+  /** Editoriales registradas en los libros, con su cantidad de libros. */
+  editoriales() {
+    return this.http.get<Editorial[]>(`${this.base}/libros/editoriales`);
+  }
+  /** Renombra una editorial en todos sus libros (solo administrador). */
+  renombrarEditorial(actual: string, nuevo: string) {
+    return this.http.put<{ librosActualizados: number }>(`${this.base}/libros/editoriales`, { actual, nuevo });
   }
   resumenCatalogo() {
     return this.http.get<ResumenCatalogo>(`${this.base}/libros/resumen`);
@@ -165,12 +178,26 @@ export class ApiService {
   prestamos() {
     return this.http.get<Prestamo[]>(`${this.base}/prestamos`);
   }
-  prestamosPagina(filtro: { q?: string; estado?: string; pagina?: number; tamano?: number }) {
-    const params = new HttpParams()
+  /** Listado paginado; lectorId, anio y mes son opcionales (historial de un lector, filtro por fecha). */
+  prestamosPagina(filtro: {
+    q?: string;
+    estado?: string;
+    lectorId?: number | null;
+    anio?: number | null;
+    mes?: number | null;
+    pagina?: number;
+    tamano?: number;
+  }) {
+    let params = new HttpParams()
       .set('q', filtro.q ?? '')
       .set('estado', filtro.estado ?? 'TODOS')
       .set('pagina', filtro.pagina ?? 0)
       .set('tamano', filtro.tamano ?? 10);
+    if (filtro.lectorId != null) params = params.set('lectorId', filtro.lectorId);
+    if (filtro.anio != null) {
+      params = params.set('anio', filtro.anio);
+      if (filtro.mes != null) params = params.set('mes', filtro.mes);
+    }
     return this.http.get<Pagina<Prestamo>>(`${this.base}/prestamos/pagina`, { params });
   }
   misPrestamos() {

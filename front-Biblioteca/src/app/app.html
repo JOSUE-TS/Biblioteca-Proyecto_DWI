@@ -33,6 +33,12 @@
             </svg>
             Autores
           </a>
+          <a routerLink="/editoriales" routerLinkActive="active">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5 3.5h10v13H5zM8 3.5v13M10.5 7h3M10.5 10h3" />
+            </svg>
+            Editoriales
+          </a>
         }
       </nav>
       @if (auth.esAdmin()) {
@@ -48,6 +54,12 @@
               <path d="M3 5h14v10H3zM7 10a1.8 1.8 0 1 0 0-3.6A1.8 1.8 0 0 0 7 10zM4.5 13c.4-1.4 1.3-2 2.5-2s2.1.6 2.5 2M11.5 8h4M11.5 11h3" />
             </svg>
             Lectores
+          </a>
+          <a routerLink="/multas" routerLinkActive="active">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3 6h14v9H3zM3 9h14M6 12.5h3" />
+            </svg>
+            Multas
           </a>
           <a routerLink="/usuarios" routerLinkActive="active">
             <svg viewBox="0 0 20 20" aria-hidden="true">

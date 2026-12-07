@@ -421,3 +421,20 @@ textarea {
 .reserve:hover{background:#a94730;color:#fff}
 .reserve:disabled,.borrow:disabled{opacity:.55;cursor:default}
 .date-hint{font-size:10px;color:#777;margin-top:4px}
+
+/* Enlace con el mismo aspecto que los botones de texto de las filas (Editar, Suspender...). */
+.row-link {
+  padding: 4px 0;
+  color: #8e402e;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.row-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.filter-bar select{height:38px;padding:0 10px;border:1px solid #cfc7b7;background:#fffdf7;color:#242a25;font-size:12px}
+.filter-bar select:disabled{opacity:.55}
+.history-note{margin:0 0 12px;font-size:13px;color:#4b554d}
+.history-note a{color:inherit;text-decoration:underline;text-underline-offset:2px}

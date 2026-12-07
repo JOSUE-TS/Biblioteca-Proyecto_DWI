@@ -55,13 +55,44 @@ public class LibroServicio {
 
     /** Catálogo paginado. categoriaId null = todas; estado: todos, disponibles o prestados. */
     public Pagina<Libro> buscar(String texto, Long categoriaId, String estado, int pagina, int tamano) {
+        return buscar(texto, categoriaId, estado, null, null, pagina, tamano);
+    }
+
+    /** Catálogo paginado con filtros opcionales de autor (id) y editorial (nombre, sin distinguir mayúsculas). */
+    public Pagina<Libro> buscar(String texto, Long categoriaId, String estado, Long autorId, String editorial,
+                                int pagina, int tamano) {
         String filtro = estado == null ? "todos" : estado.trim().toLowerCase(Locale.ROOT);
         if (!ESTADOS.contains(filtro)) filtro = "todos";
         String q = texto == null || texto.isBlank() ? "" : "%" + texto.trim().toLowerCase(Locale.ROOT) + "%";
         var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano),
                 Sort.by("titulo").and(Sort.by("id")));
-        return Pagina.de(libros.buscar(q, categoriaId == null ? -1L : categoriaId, filtro, orden));
+        String ed = editorial == null ? "" : editorial.trim().toLowerCase(Locale.ROOT);
+        return Pagina.de(libros.buscar(q, categoriaId == null ? -1L : categoriaId, filtro,
+                autorId == null ? -1L : autorId, ed, orden));
     }
+
+    /** Editoriales con su cantidad de libros, en orden alfabético. */
+    public List<Editorial> editoriales() {
+        return libros.editoriales().stream()
+                .map(f -> new Editorial((String) f[0], ((Number) f[1]).longValue()))
+                .toList();
+    }
+
+    /** Renombra una editorial en todos sus libros; devuelve cuántos libros cambiaron. */
+    @Transactional
+    public int renombrarEditorial(String actual, String nuevo) {
+        String origen = actual == null ? "" : actual.trim();
+        String destino = nuevo == null ? "" : nuevo.trim();
+        if (origen.isEmpty() || destino.isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica la editorial actual y el nuevo nombre.");
+        if (destino.length() > 255)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre de la editorial es demasiado largo.");
+        int cambiados = libros.renombrarEditorial(origen.toLowerCase(Locale.ROOT), destino);
+        if (cambiados == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Editorial no encontrada");
+        return cambiados;
+    }
+
+    public record Editorial(String nombre, long libros) { }
 
     public ResumenCatalogo resumen() {
         List<Object[]> filas = libros.totales();

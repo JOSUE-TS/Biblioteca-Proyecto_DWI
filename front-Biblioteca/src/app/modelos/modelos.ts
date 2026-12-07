@@ -185,3 +185,9 @@ export type PrestamoVencido = Reporte['vencidos'][number];
 export type LectorDeudor = Reporte['deudores'][number];
 /** Filtro de estado de GET /reservas/pagina. */
 export type FiltroReserva = 'ACTIVAS' | 'TODAS' | EstadoReserva;
+
+/** Editorial con su cantidad de libros (GET /libros/editoriales). */
+export interface Editorial {
+  nombre: string;
+  libros: number;
+}

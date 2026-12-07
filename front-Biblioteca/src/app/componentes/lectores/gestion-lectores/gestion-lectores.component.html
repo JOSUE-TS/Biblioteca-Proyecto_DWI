@@ -127,6 +127,13 @@
               </div>
             </div>
             <div class="user-row-actions">
+              <a
+                class="row-link"
+                [routerLink]="['/prestamos']"
+                [queryParams]="{ lectorId: l.id, lector: l.apellidos + ', ' + l.nombres }"
+                title="Historial de préstamos de este lector"
+                >Préstamos</a
+              >
               <button type="button" (click)="editar(l)">Editar</button>
               <button type="button" (click)="cambiarEstado(l)">
                 {{ l.suspendido ? 'Reactivar' : 'Suspender' }}

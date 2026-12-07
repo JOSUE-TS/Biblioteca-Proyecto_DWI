@@ -12,6 +12,8 @@ import { ReportesComponent } from './componentes/reportes/reportes.component';
 import { PerfilComponent } from './componentes/perfil/perfil.component';
 import { GestionLectoresComponent } from './componentes/lectores/gestion-lectores/gestion-lectores.component';
 import { GestionAutoresComponent } from './componentes/autores/gestion-autores/gestion-autores.component';
+import { GestionEditorialesComponent } from './componentes/editoriales/gestion-editoriales/gestion-editoriales.component';
+import { GestionMultasComponent } from './componentes/multas/gestion-multas/gestion-multas.component';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [guardInvitado] },
@@ -42,6 +44,16 @@ export const routes: Routes = [
   {
     path: 'autores',
     component: GestionAutoresComponent,
+    canActivate: [guardSesion, guardAdmin],
+  },
+  {
+    path: 'editoriales',
+    component: GestionEditorialesComponent,
+    canActivate: [guardSesion, guardAdmin],
+  },
+  {
+    path: 'multas',
+    component: GestionMultasComponent,
     canActivate: [guardSesion, guardAdmin],
   },
   {

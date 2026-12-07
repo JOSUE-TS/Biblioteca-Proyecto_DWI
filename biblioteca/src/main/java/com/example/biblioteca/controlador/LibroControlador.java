@@ -27,14 +27,28 @@ public class LibroControlador {
 
     @GetMapping
     public List<Libro> listar() { return servicio.listar(); }
-    /** Catálogo paginado: q (título, autor, categoría o ISBN), categoriaId y estado. */
+    /** Catálogo paginado: q (título, autor, categoría o ISBN), categoriaId, estado, autorId y editorial. */
     @GetMapping("/pagina")
     public Pagina<Libro> pagina(@RequestParam(defaultValue = "") String q,
                                 @RequestParam(required = false) Long categoriaId,
                                 @RequestParam(defaultValue = "todos") String estado,
+                                @RequestParam(required = false) Long autorId,
+                                @RequestParam(defaultValue = "") String editorial,
                                 @RequestParam(defaultValue = "0") int pagina,
                                 @RequestParam(defaultValue = "12") int tamano) {
-        return servicio.buscar(q, categoriaId, estado, pagina, tamano);
+        return servicio.buscar(q, categoriaId, estado, autorId, editorial, pagina, tamano);
+    }
+
+    /** Editoriales registradas en los libros, con su cantidad de libros. */
+    @GetMapping("/editoriales")
+    public List<LibroServicio.Editorial> editoriales() { return servicio.editoriales(); }
+
+    public record CambioEditorial(String actual, String nuevo) { }
+
+    /** Renombra una editorial en todos sus libros (solo ADMIN, como todo cambio en /libros). */
+    @PutMapping("/editoriales")
+    public java.util.Map<String, Integer> renombrarEditorial(@RequestBody CambioEditorial cambio) {
+        return java.util.Map.of("librosActualizados", servicio.renombrarEditorial(cambio.actual(), cambio.nuevo()));
     }
 
     /** Totales del catálogo completo para las tarjetas de resumen. */

@@ -61,6 +61,14 @@
               </p>
             </div>
             <div class="category-row-actions">
+              @if (autor.cantidadLibros) {
+                <a
+                  class="row-link"
+                  [routerLink]="['/catalogo']"
+                  [queryParams]="{ autorId: autor.id, autor: autor.nombre }"
+                  >Ver libros</a
+                >
+              }
               <button type="button" (click)="editar(autor)">Editar</button>
               <button
                 type="button"

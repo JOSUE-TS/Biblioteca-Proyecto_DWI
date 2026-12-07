@@ -79,13 +79,19 @@ public class PrestamoControlador {
         return lectorId == null ? servicio.listar() : servicio.listarPorLector(lectorId);
     }
 
-    /** Listado paginado con búsqueda (libro, autor o lector) y filtro de estado. */
+    /**
+     * Listado paginado con búsqueda (libro, autor o lector), filtro de estado y, opcionales,
+     * lectorId (historial de un lector), anio y mes del préstamo.
+     */
     @GetMapping("/pagina")
     public Pagina<Prestamo> pagina(@RequestParam(defaultValue = "") String q,
                                    @RequestParam(defaultValue = "TODOS") String estado,
+                                   @RequestParam(required = false) Long lectorId,
+                                   @RequestParam(required = false) Integer anio,
+                                   @RequestParam(required = false) Integer mes,
                                    @RequestParam(defaultValue = "0") int pagina,
                                    @RequestParam(defaultValue = "10") int tamano) {
-        return servicio.buscar(q, estado, pagina, tamano);
+        return servicio.buscar(q, estado, lectorId, anio, mes, pagina, tamano);
     }
 
     /** Pestaña "Por entregar": solicitudes web y reservas apartadas; con dni, solo las de ese lector. */

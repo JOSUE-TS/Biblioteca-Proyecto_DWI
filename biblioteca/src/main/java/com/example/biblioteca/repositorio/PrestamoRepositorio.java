@@ -70,12 +70,19 @@ public interface PrestamoRepositorio extends JpaRepository<Prestamo, Long> {
             + "  or (:estado = 'DEVUELTOS' and p.etapa = com.example.biblioteca.modelo.Prestamo.Etapa.DEVUELTO) "
             + "  or (:estado = 'ANULADOS' and p.etapa in (com.example.biblioteca.modelo.Prestamo.Etapa.CANCELADO, "
             + "      com.example.biblioteca.modelo.Prestamo.Etapa.EXPIRADO)) "
-            + "  or (:estado = 'MULTAS' and p.multa > 0 and (p.multaPagada is null or p.multaPagada = false)))";
+            + "  or (:estado = 'MULTAS' and p.multa > 0 and (p.multaPagada is null or p.multaPagada = false)) "
+            + "  or (:estado = 'MULTAS_PAGADAS' and p.multa > 0 and p.multaPagada = true) "
+            + "  or (:estado = 'CON_MULTA' and p.multa > 0)) "
+            // Lector (-1 = todos) y rango de fechas del préstamo (o de la solicitud si aún no se entrega).
+            + "and (:lectorId < 0 or p.lector.id = :lectorId) "
+            + "and (:sinFecha = true or coalesce(p.fechaPrestamo, p.fechaSolicitud) between :desde and :hasta)";
 
     @Query(value = "select p from Prestamo p where " + FILTRO,
             countQuery = "select count(p) from Prestamo p where " + FILTRO)
     Page<Prestamo> buscar(@Param("q") String q, @Param("estado") String estado,
-                          @Param("hoy") LocalDate hoy, @Param("limite") LocalDate limite, Pageable pagina);
+                          @Param("hoy") LocalDate hoy, @Param("limite") LocalDate limite,
+                          @Param("lectorId") Long lectorId, @Param("sinFecha") boolean sinFecha,
+                          @Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta, Pageable pagina);
 
     // ---- Indicadores y reportes ----
     long countByEtapa(Prestamo.Etapa etapa);
