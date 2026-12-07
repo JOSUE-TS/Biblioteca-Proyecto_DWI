@@ -1,0 +1,6 @@
+# Archivos que no van en el zip de entrega (git archive). Siguen en el repositorio.
+front-Biblioteca/.impeccable/ export-ignore
+front-Biblioteca/.vscode/ export-ignore
+front-Biblioteca/DESIGN.md export-ignore
+front-Biblioteca/PRODUCT.md export-ignore
+biblioteca/ABRIR_EN_INTELLIJ.txt export-ignore
