@@ -83,7 +83,11 @@ public class MigracionDatos implements ApplicationRunner {
 
     private int crearLectoresDesdeUsuarios() {
         List<Map<String, Object>> filas = jdbc.queryForList(
-                "select u.id, u.nombre, u.apellido, u.codigo, u.dni, u.email from usuario u "
+                // Solo se leen las columnas antiguas que existan: una versión vieja del programa con
+                // ddl-auto=update puede haber vuelto a crear algunas (p. ej. nombre) sin las demás (dni).
+                "select u.id, " + columnaOpcional("usuario", "nombre") + ", " + columnaOpcional("usuario", "apellido")
+                        + ", " + columnaOpcional("usuario", "codigo") + ", " + columnaOpcional("usuario", "dni")
+                        + ", u.email from usuario u "
                         + "where u.lector_id is null and (u.rol = 'LECTOR' "
                         + (columnaExiste("prestamo", "usuario_id")
                             ? "or exists (select 1 from prestamo p where p.usuario_id = u.id) " : "")
@@ -236,6 +240,11 @@ public class MigracionDatos implements ApplicationRunner {
     }
 
     // ---- Consultas a information_schema ----
+
+    /** "u.columna" si existe en la tabla; si no, "null as columna" para que la consulta no falle. */
+    private String columnaOpcional(String tabla, String columna) {
+        return columnaExiste(tabla, columna) ? "u." + columna : "null as " + columna;
+    }
 
     boolean columnaExiste(String tabla, String columna) {
         Integer n = jdbc.queryForObject("select count(*) from information_schema.columns "

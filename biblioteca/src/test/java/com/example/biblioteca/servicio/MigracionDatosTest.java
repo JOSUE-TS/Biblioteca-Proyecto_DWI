@@ -120,6 +120,22 @@ class MigracionDatosTest {
     }
 
     @Test
+    @DisplayName("Arranca aunque usuario tenga columnas antiguas recreadas (nombre) pero no dni")
+    void columnasAntiguasIncompletas() {
+        migracion.run(null);
+        // Una versión vieja con ddl-auto=update vuelve a crear nombre/apellido/codigo vacíos, sin dni.
+        jdbc.execute("alter table usuario add column nombre varchar(255) not null default '', "
+                + "add column apellido varchar(255) not null default '', add column codigo varchar(255) not null default ''");
+        int lectores = jdbc.queryForObject("select count(*) from lector", Integer.class);
+
+        assertDoesNotThrow(() -> migracion.run(null));
+        assertEquals(lectores, jdbc.queryForObject("select count(*) from lector", Integer.class));
+        for (String c : List.of("nombre", "apellido", "codigo", "dni")) {
+            assertFalse(migracion.columnaExiste("usuario", c), "usuario." + c + " debería eliminarse");
+        }
+    }
+
+    @Test
     @DisplayName("Ejecutarla otra vez no cambia nada")
     void esIdempotente() {
         migracion.run(null);
