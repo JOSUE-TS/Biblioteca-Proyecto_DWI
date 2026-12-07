@@ -3,6 +3,10 @@ package com.example.biblioteca.modelo;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 public class Libro {
@@ -13,8 +17,17 @@ public class Libro {
     @NotBlank
     @Column(nullable = false)
     private String titulo;
-    @NotBlank
-    private String autor;
+    /**
+     * Uno o más autores (tabla libro_autor). Se carga junto con el libro porque el catálogo, los
+     * préstamos y las reservas siempre muestran los autores; BatchSize evita una consulta por libro.
+     */
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(name = "libro_autor",
+            joinColumns = @JoinColumn(name = "libro_id"),
+            inverseJoinColumns = @JoinColumn(name = "autor_id"))
+    @OrderBy("nombre ASC")
+    @BatchSize(size = 50)
+    private Set<Autor> autores = new LinkedHashSet<>();
     private String editorial;
     @Column(unique = true)
     private String isbn;
@@ -40,8 +53,13 @@ public class Libro {
     public void setId(Long id) { this.id = id; }
     public String getTitulo() { return titulo; }
     public void setTitulo(String titulo) { this.titulo = titulo; }
-    public String getAutor() { return autor; }
-    public void setAutor(String autor) { this.autor = autor; }
+    public Set<Autor> getAutores() { return autores; }
+    public void setAutores(Set<Autor> autores) { this.autores = autores == null ? new LinkedHashSet<>() : autores; }
+    /** "Autor A, Autor B": se envía en el JSON para mostrar los autores sin recorrer la lista. */
+    @JsonProperty(value = "autoresTexto", access = JsonProperty.Access.READ_ONLY)
+    public String getAutoresTexto() {
+        return autores.stream().map(Autor::getNombre).collect(Collectors.joining(", "));
+    }
     public String getEditorial() { return editorial; }
     public void setEditorial(String editorial) { this.editorial = editorial; }
     public String getIsbn() { return isbn; }

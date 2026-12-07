@@ -44,7 +44,7 @@ public class ManejadorErrores {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> duplicado() {
         return error(HttpStatus.CONFLICT,
-                "Ya existe un registro con esos datos (correo, código, ISBN o nombre repetido).");
+                "Ya existe un registro con esos datos (correo, DNI, código, ISBN o nombre repetido).");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

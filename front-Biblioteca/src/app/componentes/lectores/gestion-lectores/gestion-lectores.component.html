@@ -1,0 +1,152 @@
+<section class="user-page">
+  <a routerLink="/catalogo" class="user-back">← Volver al catálogo</a>
+  <header class="user-heading">
+    <div>
+      <h1>Lectores</h1>
+      <p>
+        Personas que se prestan libros. Regístralas en mostrador; si luego crean su cuenta web
+        con el mismo DNI, se enlaza automáticamente.
+      </p>
+    </div>
+    <span class="user-count">{{ total }} {{ total === 1 ? 'lector' : 'lectores' }}</span>
+  </header>
+
+  @if (mensaje) {
+    <p class="user-message success">{{ mensaje }}</p>
+  }
+  @if (error) {
+    <p class="user-message error">{{ error }}</p>
+  }
+
+  <div class="user-layout">
+    <form class="user-form" [formGroup]="form" (ngSubmit)="guardar()">
+      <h2>{{ editando ? 'Editar lector' : 'Registrar en mostrador' }}</h2>
+      <div class="user-form-grid">
+        <label
+          >Nombres *
+          <input formControlName="nombres" maxlength="80" autocomplete="off" />
+          @if (form.controls.nombres.touched && form.controls.nombres.invalid) {
+            <small>Escribe los nombres.</small>
+          }
+        </label>
+        <label
+          >Apellidos *
+          <input formControlName="apellidos" maxlength="80" autocomplete="off" />
+          @if (form.controls.apellidos.touched && form.controls.apellidos.invalid) {
+            <small>Escribe los apellidos.</small>
+          }
+        </label>
+      </div>
+      <div class="user-form-grid">
+        <label
+          >DNI *
+          <input formControlName="dni" inputmode="numeric" maxlength="8" placeholder="8 dígitos" autocomplete="off" />
+          @if (form.controls.dni.touched && form.controls.dni.invalid) {
+            <small>El DNI debe tener 8 dígitos.</small>
+          }
+        </label>
+        <div class="user-code-field">
+          <span>Código</span>
+          @if (editando) {
+            <strong>{{ editando.codigo }}</strong>
+          } @else {
+            <em>Automático (LEC-XXXXXXXX)</em>
+          }
+        </div>
+      </div>
+      <div class="user-form-grid">
+        <label
+          >Teléfono
+          <input formControlName="telefono" maxlength="20" inputmode="tel" autocomplete="off" />
+          @if (form.controls.telefono.touched && form.controls.telefono.invalid) {
+            <small>Solo números, espacios y + ( ) - (6 a 20).</small>
+          }
+        </label>
+        <label
+          >Correo
+          <input formControlName="correo" type="email" maxlength="120" autocomplete="off" />
+          @if (form.controls.correo.touched && form.controls.correo.invalid) {
+            <small>Escribe un correo válido.</small>
+          }
+        </label>
+      </div>
+      @if (editando) {
+        <div class="user-code-field">
+          <span>Cuenta web</span>
+          <strong>{{ editando.cuenta || 'Sin cuenta' }}</strong>
+        </div>
+      }
+      <div class="user-actions">
+        @if (editando) {
+          <button type="button" class="user-cancel" (click)="cancelarEdicion()">Cancelar</button>
+        }
+        <button type="submit" class="user-save" [disabled]="guardando">
+          {{ guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Registrar lector' }}
+        </button>
+      </div>
+    </form>
+
+    <section class="user-list" aria-label="Lectores registrados">
+      <div class="user-list-head">
+        <h2>Registro de lectores</h2>
+        <span>CLIENTES DE LA BIBLIOTECA</span>
+      </div>
+      <div class="user-filter">
+        <input
+          type="search"
+          placeholder="Buscar por nombre, DNI, código o correo"
+          aria-label="Buscar lectores"
+          [value]="busqueda"
+          (input)="buscar($any($event.target).value)"
+        />
+        <select aria-label="Filtrar por estado" [value]="estado" (change)="filtrarEstado($any($event.target).value)">
+          <option value="TODOS">Todos</option>
+          <option value="ACTIVO">Activos</option>
+          <option value="SUSPENDIDO">Suspendidos</option>
+        </select>
+      </div>
+      @if (cargando) {
+        <p class="user-empty">Cargando lectores…</p>
+      } @else if (lectores.length) {
+        @for (l of lectores; track l.id) {
+          <article class="user-row">
+            <div>
+              <h3>{{ l.apellidos }}, {{ l.nombres }}</h3>
+              <p>{{ l.cuenta ? 'Cuenta web: ' + l.cuenta : (l.correo || 'Sin cuenta web') }}</p>
+              <div class="user-meta">
+                <span class="user-role" [class.admin]="l.suspendido">{{ l.estado }}</span>
+                <span class="user-code">{{ l.codigo }}</span>
+                @if (l.dni) {
+                  <span class="user-code">DNI {{ l.dni }}</span>
+                } @else {
+                  <span class="user-code missing-dni">Sin DNI</span>
+                }
+                @if (l.telefono) {
+                  <span class="user-code">{{ l.telefono }}</span>
+                }
+              </div>
+            </div>
+            <div class="user-row-actions">
+              <button type="button" (click)="editar(l)">Editar</button>
+              <button type="button" (click)="cambiarEstado(l)">
+                {{ l.suspendido ? 'Reactivar' : 'Suspender' }}
+              </button>
+            </div>
+          </article>
+        }
+        <app-paginador
+          [pagina]="pagina"
+          [totalPaginas]="totalPaginas"
+          [total]="total"
+          [tamano]="tamano"
+          etiqueta="lectores"
+          (cambiar)="irAPagina($event)"
+        />
+      } @else if (busqueda || estado !== 'TODOS') {
+        <p class="user-empty">Ningún lector coincide con la búsqueda.</p>
+      } @else {
+        <p class="user-empty">Aún no hay lectores registrados.</p>
+      }
+    </section>
+  </div>
+</section>

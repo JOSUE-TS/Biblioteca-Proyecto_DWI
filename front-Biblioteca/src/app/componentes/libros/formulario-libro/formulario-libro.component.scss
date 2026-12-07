@@ -275,3 +275,76 @@
     padding: 8px;
   }
 }
+
+/* ---- Varios autores ---- */
+.autores-campo {
+  display: grid;
+  gap: 8px;
+  position: relative;
+}
+.autores-etiqueta {
+  font-size: 14px;
+  font-weight: 650;
+  color: #465149;
+}
+.autores-elegidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+  align-items: center;
+}
+.autores-elegidos em {
+  font-size: 13px;
+  color: #8a8f86;
+}
+.autor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: #eef1ea;
+  border: 1px solid #d3dacd;
+  font-size: 14px;
+  color: #344139;
+}
+.autor-chip button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  color: #657960;
+}
+.autores-buscador {
+  display: flex;
+  gap: 8px;
+}
+.autores-buscador input {
+  flex: 1;
+}
+.autores-buscador button,
+.autores-sugerencias button {
+  border: 1px solid #c9d1c4;
+  background: #fff;
+  border-radius: 5px;
+  padding: 0 12px;
+  cursor: pointer;
+  font: 14px Arial;
+  color: #344139;
+}
+.autores-sugerencias {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #dedfd8;
+  border-radius: 5px;
+  background: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.autores-sugerencias button {
+  height: 30px;
+}

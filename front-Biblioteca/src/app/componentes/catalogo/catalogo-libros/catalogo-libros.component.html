@@ -105,7 +105,7 @@
               >
             </div>
             <h2>{{ libro.titulo }}</h2>
-            <p class="author">{{ libro.autor }}</p>
+            <p class="author">{{ libro.autoresTexto }}</p>
             <div class="book-detail">
               {{ libro.editorial || 'Editorial no registrada' }} <span>·</span>
               {{ libro.anioPublicacion || 's. f.' }}
@@ -168,7 +168,7 @@
       </div>
       <div class="detail-copy">
         <span class="category">{{ seleccionado.categoria?.nombre || 'General' }}</span>
-        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">{{ seleccionado.autor }}</p>
+        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">{{ seleccionado.autoresTexto }}</p>
         <dl><div><dt>Editorial</dt><dd>{{ seleccionado.editorial || 'Sin registrar' }}</dd></div>
           <div><dt>Año</dt><dd>{{ seleccionado.anioPublicacion || 'Sin registrar' }}</dd></div>
           <div><dt>ISBN</dt><dd>{{ seleccionado.isbn || 'Sin registrar' }}</dd></div>
@@ -176,11 +176,12 @@
         </dl>
         @if (error) { <p class="notice error dialog-notice">{{ error }}</p> }
         @if (seleccionado.disponible) {
-          <label class="due-date">Fecha prevista de devolución<input type="date" [min]="hoy" [max]="maxFecha" [value]="fechaEstimada" (input)="fechaEstimada = $any($event.target).value" /></label>
-          @if (reglas) {
-            <p class="date-hint">Plazo máximo: {{ reglas.plazoMaximoDias }} días (hasta el {{ maxFecha }}). Pasada la fecha se cobra una multa por día de retraso.</p>
-          }
-          <button class="borrow" [disabled]="solicitando" (click)="solicitarPrestamo()">{{ solicitando ? 'Registrando…' : 'Solicitar préstamo →' }}</button>
+          <label class="due-date">Días de préstamo<input type="number" min="1" [max]="plazoMaximo" step="1" [value]="diasPrestamo" (input)="diasPrestamo = $any($event.target).valueAsNumber" /></label>
+          <p class="date-hint">
+            Retiro en mostrador: te apartamos un ejemplar@if (reglas) { y tienes {{ reglas.diasRecojo }} {{ reglas.diasRecojo === 1 ? 'día' : 'días' }} para recogerlo con tu DNI (si no, se libera)}.
+            Los días se cuentan desde que lo recoges (máximo {{ plazoMaximo }}); pasada la fecha de devolución se cobra una multa por día de retraso.
+          </p>
+          <button class="borrow" [disabled]="solicitando" (click)="solicitarPrestamo()">{{ solicitando ? 'Apartando…' : 'Solicitar préstamo →' }}</button>
         } @else {
           <p class="unavailable-note">No hay ejemplares disponibles en este momento.</p>
           <p class="date-hint">Reserva el libro y te apartaremos el próximo ejemplar que se devuelva@if (reglas) { durante {{ reglas.diasRetencionReserva }} días}.</p>

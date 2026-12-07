@@ -11,13 +11,20 @@ import { AuthService } from './servicios/auth.service';
 export class App {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  /** /login y /registro se muestran siempre sin el menú lateral. */
+  get enPaginaPublica(): boolean {
+    const ruta = this.router.url.split(/[?#]/)[0];
+    return ruta === '/login' || ruta === '/registro';
+  }
   get breadcrumb(): string {
     if (this.router.url.startsWith('/prestamos')) return 'CIRCULACIÓN / PRÉSTAMOS';
     if (this.router.url.startsWith('/mis-prestamos')) return 'MI ACTIVIDAD / PRÉSTAMOS';
+    if (this.router.url.startsWith('/lectores')) return 'CIRCULACIÓN / LECTORES';
     if (this.router.url.startsWith('/usuarios')) return 'ADMINISTRACIÓN / USUARIOS';
     if (this.router.url.startsWith('/reportes')) return 'ADMINISTRACIÓN / REPORTES';
     if (this.router.url.startsWith('/perfil')) return 'MI CUENTA / PERFIL';
     if (this.router.url.startsWith('/categorias')) return 'COLECCIÓN / CATEGORÍAS';
+    if (this.router.url.startsWith('/autores')) return 'COLECCIÓN / AUTORES';
     if (this.router.url.startsWith('/libros/editar')) return 'COLECCIÓN / EDICIÓN';
     if (this.router.url.startsWith('/libros/nuevo')) return 'COLECCIÓN / REGISTRO';
     return '01 / PORTADA';
@@ -26,7 +33,9 @@ export class App {
     if (this.router.url.startsWith('/usuarios') || this.router.url.startsWith('/reportes'))
       return 'ADMINISTRACIÓN';
     if (this.router.url.startsWith('/perfil')) return 'MI CUENTA';
-    return this.router.url.startsWith('/prestamos') || this.router.url.startsWith('/mis-prestamos')
+    return this.router.url.startsWith('/prestamos') ||
+      this.router.url.startsWith('/mis-prestamos') ||
+      this.router.url.startsWith('/lectores')
       ? 'SISTEMA DE CIRCULACIÓN'
       : 'CATÁLOGO DE COLECCIÓN';
   }

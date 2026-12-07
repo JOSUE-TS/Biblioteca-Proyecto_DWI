@@ -2,15 +2,21 @@ package com.example.biblioteca.servicio;
 
 import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.dto.ResumenCatalogo;
+import com.example.biblioteca.modelo.Autor;
 import com.example.biblioteca.modelo.Libro;
+import com.example.biblioteca.modelo.Prestamo;
 import com.example.biblioteca.modelo.Reserva;
+import com.example.biblioteca.repositorio.AutorRepositorio;
 import com.example.biblioteca.repositorio.CategoriaRepositorio;
 import com.example.biblioteca.repositorio.LibroRepositorio;
 import com.example.biblioteca.repositorio.PortadaRepositorio;
 import com.example.biblioteca.repositorio.PrestamoRepositorio;
 import com.example.biblioteca.repositorio.ReservaRepositorio;
+import java.time.Year;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -22,6 +28,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class LibroServicio {
     private static final Set<String> ESTADOS = Set.of("todos", "disponibles", "prestados");
+    /** Primer año aceptado (imprenta de Gutenberg). */
+    public static final int ANIO_MINIMO = 1450;
 
     private final LibroRepositorio libros;
     private final CategoriaRepositorio categorias;
@@ -29,16 +37,18 @@ public class LibroServicio {
     private final ReservaRepositorio reservasRepo;
     private final ReservaServicio reservas;
     private final PortadaRepositorio portadas;
+    private final AutorRepositorio autores;
 
     public LibroServicio(LibroRepositorio libros, CategoriaRepositorio categorias,
                          PrestamoRepositorio prestamos, ReservaRepositorio reservasRepo,
-                         ReservaServicio reservas, PortadaRepositorio portadas) {
+                         ReservaServicio reservas, PortadaRepositorio portadas, AutorRepositorio autores) {
         this.libros = libros;
         this.categorias = categorias;
         this.prestamos = prestamos;
         this.reservasRepo = reservasRepo;
         this.reservas = reservas;
         this.portadas = portadas;
+        this.autores = autores;
     }
 
     public List<Libro> listar() { return libros.findAll(Sort.by("titulo")); }
@@ -48,7 +58,7 @@ public class LibroServicio {
         String filtro = estado == null ? "todos" : estado.trim().toLowerCase(Locale.ROOT);
         if (!ESTADOS.contains(filtro)) filtro = "todos";
         String q = texto == null || texto.isBlank() ? "" : "%" + texto.trim().toLowerCase(Locale.ROOT) + "%";
-        var orden = PageRequest.of(Math.max(pagina, 0), Math.min(Math.max(tamano, 1), 100),
+        var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano),
                 Sort.by("titulo").and(Sort.by("id")));
         return Pagina.de(libros.buscar(q, categoriaId == null ? -1L : categoriaId, filtro, orden));
     }
@@ -77,9 +87,52 @@ public class LibroServicio {
         }
     }
 
+    /**
+     * Reemplaza los autores enviados (basta el id) por los guardados en la base.
+     * Un libro debe tener al menos un autor.
+     */
+    private Set<Autor> resolverAutores(Libro libro) {
+        List<Long> ids = libro.getAutores() == null ? List.of() : libro.getAutores().stream()
+                .filter(Objects::nonNull).map(Autor::getId).filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona al menos un autor.");
+        }
+        Set<Autor> encontrados = new LinkedHashSet<>(autores.findAllById(ids));
+        if (encontrados.size() != ids.size()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Uno de los autores seleccionados no existe.");
+        }
+        return encontrados;
+    }
+
     private void normalizarIsbn(Libro libro) {
         if (libro.getIsbn() != null && libro.getIsbn().isBlank()) libro.setIsbn(null);
         if (libro.getIsbn() != null) libro.setIsbn(libro.getIsbn().trim());
+    }
+
+    /**
+     * ISBN-10 (9 dígitos + dígito o X) o ISBN-13 (13 dígitos). Se aceptan guiones y espacios
+     * como separadores. Un ISBN vacío o null es válido (el campo es opcional).
+     */
+    public static boolean isbnValido(String isbn) {
+        if (isbn == null || isbn.isBlank()) return true;
+        String limpio = isbn.trim();
+        if (!limpio.matches("[0-9Xx -]+")) return false;
+        String digitos = limpio.replaceAll("[- ]", "");
+        return digitos.matches("\\d{9}[\\dXx]") || digitos.matches("\\d{13}");
+    }
+
+    /** Valida ISBN y año de publicación (entre 1450 y el año actual). */
+    private void validarDatos(Libro libro) {
+        if (!isbnValido(libro.getIsbn())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El ISBN debe tener formato ISBN-10 o ISBN-13 (se aceptan guiones).");
+        }
+        Integer anio = libro.getAnioPublicacion();
+        int actual = Year.now().getValue();
+        if (anio != null && (anio < ANIO_MINIMO || anio > actual)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El año de publicación debe estar entre " + ANIO_MINIMO + " y " + actual + ".");
+        }
     }
 
     public Libro crear(Libro dato) {
@@ -91,7 +144,9 @@ public class LibroServicio {
         dato.setDisponible(true);
         dato.setPortadaUrl(null); // la portada se sube después con POST /libros/{id}/portada
         normalizarIsbn(dato);
+        validarDatos(dato);
         verificarCategoria(dato);
+        dato.setAutores(resolverAutores(dato));
         return libros.save(dato);
     }
 
@@ -100,22 +155,30 @@ public class LibroServicio {
         Libro actual = obtener(id);
         verificarCategoria(dato);
         normalizarIsbn(dato);
+        validarDatos(dato);
+        Set<Autor> autoresLibro = resolverAutores(dato);
         actual.setTitulo(dato.getTitulo());
-        actual.setAutor(dato.getAutor());
+        actual.setAutores(autoresLibro);
         actual.setEditorial(dato.getEditorial());
         actual.setIsbn(dato.getIsbn());
         actual.setAnioPublicacion(dato.getAnioPublicacion());
         actual.setCategoria(dato.getCategoria());
         if (dato.getEjemplaresTotales() > 0) {
-            // "Ocupados" incluye los prestados y los apartados para reservas.
-            int ocupados = actual.getEjemplaresTotales() - actual.getEjemplaresDisponibles();
+            // "Ocupados" = préstamos entregados o por recoger + ejemplares apartados para reservas (DISPONIBLE).
+            // Se cuentan en la base y se compara con los contadores del libro por si estuvieran desfasados.
+            long prestados = prestamos.countByLibroIdAndEtapaIn(id, Prestamo.VIGENTES);
+            long apartados = reservasRepo.countByLibroIdAndEstadoIn(id, Set.of(Reserva.Estado.DISPONIBLE));
+            int segunContadores = Math.max(0, actual.getEjemplaresTotales() - actual.getEjemplaresDisponibles());
+            int ocupados = (int) Math.max(prestados + apartados, segunContadores);
             if (dato.getEjemplaresTotales() < ocupados) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "No puede reducir el inventario a " + dato.getEjemplaresTotales()
-                                + ": hay " + ocupados + " ejemplares prestados o apartados para reservas.");
+                                + ": hay " + ocupados + " ejemplares prestados, por recoger o apartados para reservas.");
             }
             actual.setEjemplaresTotales(dato.getEjemplaresTotales());
-            actual.setEjemplaresDisponibles(dato.getEjemplaresTotales() - ocupados);
+            // Disponibles siempre dentro de [0, totales].
+            int disponibles = Math.min(Math.max(dato.getEjemplaresTotales() - ocupados, 0), dato.getEjemplaresTotales());
+            actual.setEjemplaresDisponibles(disponibles);
             actual.setDisponible(actual.getEjemplaresDisponibles() > 0);
             // Los ejemplares nuevos atienden primero a la lista de espera.
             reservas.apartarEjemplaresLibres(actual);

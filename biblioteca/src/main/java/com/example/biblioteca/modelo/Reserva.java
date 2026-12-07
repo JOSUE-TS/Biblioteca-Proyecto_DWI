@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * Lista de espera de un libro sin ejemplares disponibles.
  * Cuando se devuelve un ejemplar, la reserva más antigua pasa a DISPONIBLE y el ejemplar
- * queda apartado para ese lector hasta fechaLimite.
+ * queda apartado para ese lector hasta fechaLimite. Se entrega en mostrador (pestaña "Por entregar").
  */
 @Entity
 public class Reserva {
@@ -23,8 +23,10 @@ public class Reserva {
     private Long id;
     @ManyToOne(optional = false)
     private Libro libro;
-    @ManyToOne(optional = false)
-    private Usuario usuario;
+    /** La columna se crea nullable para poder migrar las filas antiguas; el servicio siempre la llena. */
+    @ManyToOne
+    @JoinColumn(name = "lector_id")
+    private Lector lector;
     @Column(nullable = false)
     private LocalDateTime fechaReserva;
     @Enumerated(EnumType.STRING)
@@ -40,8 +42,8 @@ public class Reserva {
     public void setId(Long id) { this.id = id; }
     public Libro getLibro() { return libro; }
     public void setLibro(Libro libro) { this.libro = libro; }
-    public Usuario getUsuario() { return usuario; }
-    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
+    public Lector getLector() { return lector; }
+    public void setLector(Lector lector) { this.lector = lector; }
     public LocalDateTime getFechaReserva() { return fechaReserva; }
     public void setFechaReserva(LocalDateTime fechaReserva) { this.fechaReserva = fechaReserva; }
     public Estado getEstado() { return estado; }

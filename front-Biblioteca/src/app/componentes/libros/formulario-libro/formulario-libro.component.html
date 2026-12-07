@@ -14,11 +14,48 @@
           @if (form.controls.titulo.touched && form.controls.titulo.invalid) {
             <small>El título es obligatorio (máximo 160 caracteres).</small>
           }</label
-        ><label
-          >Autor *<input formControlName="autor" placeholder="Nombre del autor" />
-          @if (form.controls.autor.touched && form.controls.autor.invalid) {
-            <small>El autor es obligatorio.</small>
-          }</label
+        ><div class="autores-campo wide">
+          <span class="autores-etiqueta">Autores *</span>
+          <div class="autores-elegidos" aria-live="polite">
+            @for (a of form.controls.autores.value; track a.id) {
+              <span class="autor-chip"
+                >{{ a.nombre }}
+                <button type="button" (click)="quitarAutor(a)" [attr.aria-label]="'Quitar a ' + a.nombre">×</button></span
+              >
+            } @empty {
+              <em>Ningún autor elegido.</em>
+            }
+          </div>
+          <div class="autores-buscador">
+            <input
+              type="search"
+              placeholder="Busca un autor o escribe uno nuevo y pulsa Enter"
+              aria-label="Buscar o agregar autor"
+              [value]="textoAutor"
+              (input)="textoAutor = $any($event.target).value"
+              (keydown.enter)="agregarAutorEscrito($event)"
+            />
+            @if (autorEsNuevo) {
+              <button type="button" [disabled]="agregandoAutor" (click)="agregarAutorEscrito()">
+                {{ agregandoAutor ? 'Agregando…' : 'Registrar “' + textoAutor.trim() + '”' }}
+              </button>
+            }
+          </div>
+          @if (textoAutor.trim() && sugerenciasAutor.length) {
+            <ul class="autores-sugerencias" role="listbox">
+              @for (a of sugerenciasAutor; track a.id) {
+                <li>
+                  <button type="button" (click)="elegirAutor(a)">{{ a.nombre }}</button>
+                </li>
+              }
+            </ul>
+          }
+          @if (errorAutor) {
+            <small>{{ errorAutor }}</small>
+          } @else if (form.controls.autores.touched && form.controls.autores.invalid) {
+            <small>Elige al menos un autor.</small>
+          }
+        </div
         ><label
           >Categoría<select formControlName="categoriaId">
             <option value="">Selecciona una categoría</option>
@@ -27,19 +64,29 @@
             }
           </select></label
         ><label>Editorial<input formControlName="editorial" placeholder="Editorial" /></label
-        ><label>ISBN<input formControlName="isbn" placeholder="978-..." maxlength="20" /></label
+        ><label>ISBN<input formControlName="isbn" placeholder="978-..." maxlength="20" />
+          @if (form.controls.isbn.invalid && form.controls.isbn.touched) {
+            <small>Usa un ISBN-10 (10 caracteres, el último puede ser X) o ISBN-13 (13 dígitos). Se aceptan guiones.</small>
+          }</label
         ><label
           >Año de publicación<input
             formControlName="anioPublicacion"
             type="number"
-            min="1"
-            [max]="2026"
-            placeholder="2024"
-        /></label>
+            [min]="anioMinimo"
+            [max]="anioActual"
+            [placeholder]="anioActual"
+          />
+          @if (form.controls.anioPublicacion.invalid && form.controls.anioPublicacion.touched) {
+            <small>El año debe estar entre {{ anioMinimo }} y {{ anioActual }}.</small>
+          }</label>
         <label
-          >Cantidad de ejemplares<input formControlName="ejemplaresTotales" type="number" min="1" max="9999" />
+          >Cantidad de ejemplares<input formControlName="ejemplaresTotales" type="number" [min]="minimoEjemplares" max="9999" />
           @if (form.controls.ejemplaresTotales.invalid && form.controls.ejemplaresTotales.touched) {
-            <small>Registra al menos un ejemplar.</small>
+            @if (ocupados > 0) {
+              <small>No puede ser menor que {{ ocupados }}: hay ejemplares prestados o apartados para reservas.</small>
+            } @else {
+              <small>Registra al menos un ejemplar.</small>
+            }
           }
         </label>
       </div>

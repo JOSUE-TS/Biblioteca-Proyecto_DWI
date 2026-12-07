@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:spa": "ng build --configuration production,spa",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "serve:ssr:front-Biblioteca": "node dist/front-Biblioteca/server/server.mjs"

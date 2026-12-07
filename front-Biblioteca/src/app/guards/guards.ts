@@ -12,3 +12,8 @@ export const guardAdmin: CanActivateFn = () => {
   const auth = inject(AuthService);
   return auth.esAdmin() || inject(Router).createUrlTree(['/catalogo']);
 };
+/** /login y /registro solo sin sesión: con sesión abierta se va al catálogo. */
+export const guardInvitado: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return !auth.autenticado() || inject(Router).createUrlTree(['/catalogo']);
+};

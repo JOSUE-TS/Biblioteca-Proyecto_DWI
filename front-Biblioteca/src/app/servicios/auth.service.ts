@@ -28,10 +28,15 @@ export class AuthService {
       }),
     );
   }
+  /**
+   * Si el DNI ya está registrado en mostrador (sin cuenta), la cuenta se enlaza a ese lector;
+   * si no, el back-end crea el lector.
+   */
   registro(datos: {
-    nombre: string;
-    apellido: string;
+    nombres: string;
+    apellidos: string;
     dni: string;
+    telefono?: string;
     email: string;
     clave: string;
   }) {

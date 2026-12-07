@@ -1,5 +1,6 @@
 package com.example.biblioteca.controlador;
 
+import com.example.biblioteca.dto.DatosCuenta;
 import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.modelo.Usuario;
 import com.example.biblioteca.servicio.UsuarioServicio;
@@ -8,6 +9,7 @@ import java.security.Principal;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
+/** Cuentas de acceso (correo, contraseña y rol). Los lectores se gestionan en /lectores. */
 @RestController
 @RequestMapping("/usuarios")
 public class UsuarioControlador {
@@ -26,9 +28,9 @@ public class UsuarioControlador {
     @GetMapping("/{id}")
     public Usuario obtener(@PathVariable Long id) { return servicio.obtener(id); }
     @PostMapping
-    public Usuario crear(@Valid @RequestBody Usuario dato) { return servicio.crear(dato); }
+    public Usuario crear(@Valid @RequestBody DatosCuenta dato) { return servicio.crear(dato); }
     @PutMapping("/{id}")
-    public Usuario actualizar(@PathVariable Long id, @Valid @RequestBody Usuario dato, Principal principal) {
+    public Usuario actualizar(@PathVariable Long id, @Valid @RequestBody DatosCuenta dato, Principal principal) {
         return servicio.actualizar(id, dato, principal.getName());
     }
     @DeleteMapping("/{id}")

@@ -37,6 +37,23 @@ export function fechaLocal(diasExtra = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Préstamo sin devolver cuya fecha de devolución cae entre hoy y hoy + diasAviso. */
+export function porVencer(
+  p: { diasParaVencer?: number | null; fechaDevolucion?: string | null },
+  diasAviso: number,
+): boolean {
+  const dias = p.diasParaVencer;
+  return !p.fechaDevolucion && dias != null && dias >= 0 && dias <= diasAviso;
+}
+
+/** Texto corto para el aviso: "vence hoy", "vence mañana", "vence en 2 días". */
+export function textoVence(dias: number | null | undefined): string {
+  if (dias == null) return '';
+  if (dias <= 0) return 'Vence hoy';
+  if (dias === 1) return 'Vence mañana';
+  return `Vence en ${dias} días`;
+}
+
 /** Formato de moneda en soles: S/ 12.50 */
 export function soles(valor: number | null | undefined): string {
   return `S/ ${Number(valor ?? 0).toFixed(2)}`;
@@ -53,4 +70,11 @@ export function paginasVisibles(actual: number, total: number): number[] {
     resultado.push(p);
   });
   return resultado;
+}
+
+/** "2026-12-08" → "08/12/2026" (sin pasar por Date, para no desfasar por zona horaria). */
+export function formatoFecha(fecha: string | null | undefined): string {
+  if (!fecha) return '—';
+  const [a, m, d] = fecha.slice(0, 10).split('-');
+  return d && m && a ? `${d}/${m}/${a}` : fecha;
 }

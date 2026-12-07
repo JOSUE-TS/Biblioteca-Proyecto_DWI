@@ -2,15 +2,17 @@ package com.example.biblioteca.servicio;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 import com.example.biblioteca.modelo.Libro;
 import com.example.biblioteca.modelo.Prestamo;
-import com.example.biblioteca.modelo.Usuario;
+import com.example.biblioteca.modelo.Lector;
 import com.example.biblioteca.repositorio.LibroRepositorio;
 import com.example.biblioteca.repositorio.PrestamoRepositorio;
-import com.example.biblioteca.repositorio.UsuarioRepositorio;
+import com.example.biblioteca.repositorio.LectorRepositorio;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
@@ -27,24 +29,24 @@ import org.springframework.web.server.ResponseStatusException;
 class PrestamoServicioTest {
     @Mock PrestamoRepositorio prestamos;
     @Mock LibroRepositorio libros;
-    @Mock UsuarioRepositorio usuarios;
+    @Mock LectorRepositorio lectores;
     @Mock ReservaServicio reservas;
 
     PrestamoServicio servicio;
     final LocalDate hoy = LocalDate.now();
-    final Usuario lector = Datos.lector(1);
+    final Lector lector = Datos.lector(1);
     final Libro libro = Datos.libro(10, 2, 1);
 
     @BeforeEach
     void preparar() {
         ReglasPrestamo reglas = Datos.reglas();
-        servicio = new PrestamoServicio(prestamos, libros, usuarios, reservas,
-                new ValidadorLector(prestamos, usuarios, reglas), reglas);
+        servicio = new PrestamoServicio(prestamos, libros, lectores, reservas,
+                new ValidadorLector(prestamos, lectores, reglas), reglas);
         lenient().when(prestamos.save(any(Prestamo.class))).thenAnswer(i -> i.getArgument(0));
     }
 
     private void lectorYLibroExisten() {
-        when(usuarios.findById(1L)).thenReturn(Optional.of(lector));
+        when(lectores.findById(1L)).thenReturn(Optional.of(lector));
         when(libros.findById(10L)).thenReturn(Optional.of(libro));
     }
 
@@ -81,7 +83,7 @@ class PrestamoServicioTest {
     @DisplayName("Bloquea al lector que alcanzó el límite de préstamos activos")
     void rechazaPorLimite() {
         lectorYLibroExisten();
-        when(prestamos.countByUsuarioIdAndFechaDevolucionIsNull(1L)).thenReturn(3L);
+        when(prestamos.countByLectorIdAndEtapaIn(eq(1L), anyCollection())).thenReturn(3L);
         var ex = assertThrows(ResponseStatusException.class, () -> servicio.crear(10L, 1L, hoy.plusDays(7), null));
         assertTrue(ex.getReason().contains("límite de 3"));
         verify(libros, never()).ocupar(anyLong());
@@ -91,7 +93,7 @@ class PrestamoServicioTest {
     @DisplayName("Bloquea al lector con préstamos vencidos")
     void rechazaConVencidos() {
         lectorYLibroExisten();
-        when(prestamos.countByUsuarioIdAndFechaDevolucionIsNullAndFechaEstimadaBefore(1L, hoy)).thenReturn(1L);
+        when(prestamos.countByLectorIdAndEtapaAndFechaEstimadaBefore(1L, Prestamo.Etapa.ACTIVO, hoy)).thenReturn(1L);
         var ex = assertThrows(ResponseStatusException.class, () -> servicio.crear(10L, 1L, hoy.plusDays(7), null));
         assertTrue(ex.getReason().contains("vencido"));
     }
@@ -100,7 +102,7 @@ class PrestamoServicioTest {
     @DisplayName("Bloquea al lector con multas pendientes")
     void rechazaConMultas() {
         lectorYLibroExisten();
-        when(prestamos.deudaDeUsuario(1L)).thenReturn(new BigDecimal("5.00"));
+        when(prestamos.deudaDeLector(1L)).thenReturn(new BigDecimal("5.00"));
         var ex = assertThrows(ResponseStatusException.class, () -> servicio.crear(10L, 1L, hoy.plusDays(7), null));
         assertTrue(ex.getReason().contains("S/ 5.00"));
     }
@@ -109,7 +111,7 @@ class PrestamoServicioTest {
     @DisplayName("No presta dos ejemplares del mismo libro al mismo lector")
     void rechazaMismoLibro() {
         lectorYLibroExisten();
-        when(prestamos.existsByUsuarioIdAndLibroIdAndFechaDevolucionIsNull(1L, 10L)).thenReturn(true);
+        when(prestamos.existsByLectorIdAndLibroIdAndEtapaIn(eq(1L), eq(10L), anyCollection())).thenReturn(true);
         var ex = assertThrows(ResponseStatusException.class, () -> servicio.crear(10L, 1L, hoy.plusDays(7), null));
         assertTrue(ex.getReason().contains("ya tiene un ejemplar"));
     }
@@ -129,7 +131,7 @@ class PrestamoServicioTest {
         lectorYLibroExisten();
         when(reservas.consumirReservaDisponible(1L, 10L)).thenReturn(true);
         Prestamo p = servicio.crear(10L, 1L, hoy.plusDays(7), "con reserva");
-        assertEquals(lector, p.getUsuario());
+        assertEquals(lector, p.getLector());
         verify(libros, never()).ocupar(anyLong());
     }
 
@@ -172,6 +174,7 @@ class PrestamoServicioTest {
     void devolucionDuplicada() {
         Prestamo p = Datos.prestamo(5, lector, libro, hoy.minusDays(3), hoy.plusDays(2));
         p.setFechaDevolucion(hoy);
+        p.setEtapa(Prestamo.Etapa.DEVUELTO);
         when(prestamos.findById(5L)).thenReturn(Optional.of(p));
         assertThrows(ResponseStatusException.class, () -> servicio.devolver(5L));
         verify(reservas, never()).entregarEjemplarDevuelto(anyLong());
@@ -182,6 +185,7 @@ class PrestamoServicioTest {
     void pagarMulta() {
         Prestamo p = Datos.prestamo(5, lector, libro, hoy.minusDays(20), hoy.minusDays(6));
         p.setFechaDevolucion(hoy);
+        p.setEtapa(Prestamo.Etapa.DEVUELTO);
         p.setMulta(new BigDecimal("6.00"));
         p.setMultaPagada(false);
         when(prestamos.findById(5L)).thenReturn(Optional.of(p));
@@ -215,6 +219,7 @@ class PrestamoServicioTest {
     void eliminarConMulta() {
         Prestamo p = Datos.prestamo(5, lector, libro, hoy.minusDays(20), hoy.minusDays(6));
         p.setFechaDevolucion(hoy);
+        p.setEtapa(Prestamo.Etapa.DEVUELTO);
         p.setMulta(new BigDecimal("6.00"));
         when(prestamos.findById(5L)).thenReturn(Optional.of(p));
         var ex = assertThrows(ResponseStatusException.class, () -> servicio.eliminar(5L));

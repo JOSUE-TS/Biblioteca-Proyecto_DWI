@@ -342,6 +342,63 @@ tr.overdue-row td:first-child {
     box-shadow: inset 3px 0 0 #a94730
 }
 
+/* Préstamos que vencen dentro de los días de aviso */
+.status.soon {
+    color: #8a5a00;
+    background: #fdecc8;
+    font-weight: 600
+}
+
+tr.soon-row td:first-child {
+    box-shadow: inset 3px 0 0 #c08a1e
+}
+
 .dialog .error {
     margin: 0 0 12px
+}
+
+/* ---- Por entregar / búsqueda por DNI ---- */
+.dni-search {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.dni-search input {
+  max-width: 260px;
+}
+.reader-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 10px 14px;
+  margin: 8px 0 14px;
+  background: #f4f8fb;
+  border: 1px solid #c9d8e3;
+  border-left: 3px solid #2f5168;
+  font-size: 14px;
+}
+.reader-card.suspended {
+  background: #fff0ed;
+  border-color: #e6c3ba;
+  border-left-color: #a94730;
+}
+.table-title {
+  font: 500 20px 'Shippori Mincho', Georgia, serif;
+  color: #202723;
+  margin: 22px 0 10px;
+}
+.dni-row {
+  display: flex;
+  gap: 8px;
+}
+.dni-row input {
+  flex: 1;
+}
+.field-error {
+  color: #9b4234;
+}
+.new:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

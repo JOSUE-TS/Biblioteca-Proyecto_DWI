@@ -237,3 +237,20 @@
     align-self: flex-end;
   }
 }
+
+/* Buscador de la pantalla Autores, que reutiliza estos estilos. */
+.category-search {
+  width: 100%;
+  margin: 14px 0 4px;
+  padding: 9px 11px;
+  border: 1px solid #cfc7b7;
+  background: #fffdf7;
+  font:
+    15px 'DM Sans',
+    Arial,
+    sans-serif;
+}
+.category-row-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

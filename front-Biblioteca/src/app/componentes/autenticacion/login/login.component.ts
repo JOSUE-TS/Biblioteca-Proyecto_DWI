@@ -18,7 +18,9 @@ export class LoginComponent {
   private readonly cdr = inject(ChangeDetectorRef);
   form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
-    clave: ['', [Validators.required, Validators.minLength(6)]],
+    // Solo obligatoria: la longitud mínima (8) se exige al crear o cambiar la contraseña, no al entrar.
+    // Si el login pidiera otra longitud, bloquearía en el navegador cuentas válidas o daría pistas sobre la regla.
+    clave: ['', [Validators.required]],
   });
   cargando = false;
   error = '';

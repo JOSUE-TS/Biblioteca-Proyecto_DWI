@@ -68,6 +68,13 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "spa": {
+              "server": false,
+              "ssr": false,
+              "prerender": false,
+              "outputMode": "static",
+              "outputPath": "dist/front-Biblioteca-spa"
             }
           },
           "defaultConfiguration": "production"

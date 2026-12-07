@@ -1,11 +1,26 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../../servicios/api.service';
-import { fechaLocal, mensajeError, soles } from '../../../servicios/utilidades';
-import { Libro, Prestamo, Reglas, Reporte, Reserva, Usuario } from '../../../modelos/modelos';
+import {
+  fechaLocal,
+  formatoFecha,
+  mensajeError,
+  porVencer,
+  soles,
+  textoVence,
+} from '../../../servicios/utilidades';
+import { Lector, Libro, PorEntregar, Prestamo, Reglas, Reporte, Reserva } from '../../../modelos/modelos';
 import { PaginadorComponent } from '../../compartidos/paginador.component';
 
-type FiltroEstado = 'TODOS' | 'ACTIVOS' | 'VENCIDOS' | 'DEVUELTOS' | 'MULTAS';
+type FiltroEstado =
+  | 'TODOS'
+  | 'POR_RECOGER'
+  | 'ACTIVOS'
+  | 'POR_VENCER'
+  | 'VENCIDOS'
+  | 'DEVUELTOS'
+  | 'ANULADOS'
+  | 'MULTAS';
 
 @Component({
   selector: 'app-gestion-prestamos',
@@ -19,18 +34,21 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly soles = soles;
+  readonly formatoFecha = formatoFecha;
   readonly filtros: { valor: FiltroEstado; texto: string }[] = [
     { valor: 'TODOS', texto: 'Todos' },
+    { valor: 'POR_RECOGER', texto: 'Por recoger' },
     { valor: 'ACTIVOS', texto: 'En curso' },
+    { valor: 'POR_VENCER', texto: 'Por vencer' },
     { valor: 'VENCIDOS', texto: 'Vencidos' },
     { valor: 'DEVUELTOS', texto: 'Devueltos' },
+    { valor: 'ANULADOS', texto: 'Cancelados / expirados' },
     { valor: 'MULTAS', texto: 'Con multa' },
   ];
 
-  vista: 'prestamos' | 'reservas' = 'prestamos';
+  vista: 'prestamos' | 'por-entregar' | 'reservas' = 'prestamos';
   prestamos: Prestamo[] = [];
   reservas: Reserva[] = [];
-  usuarios: Usuario[] = [];
   libros: Libro[] = [];
   indicadores: Reporte['indicadores'] | null = null;
   reglas: Reglas | null = null;
@@ -47,20 +65,39 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   cargandoReservas = false;
   error = '';
   ok = '';
+
+  // ---- Por entregar ----
+  porEntregar: PorEntregar | null = null;
+  dniEntrega = '';
+  cargandoPorEntregar = false;
+  errorPorEntregar = '';
+  /** Reserva con ejemplar apartado que se está entregando (se piden los días). */
+  entregaReserva: Reserva | null = null;
+
+  // ---- Registro en mostrador ----
   modal = false;
+  /** Lector encontrado por DNI en el formulario de registro. */
+  lectorRegistro: Lector | null = null;
+  buscandoLector = false;
+  errorLector = '';
   editando: Prestamo | null = null;
 
   readonly hoy = fechaLocal();
   maxFecha = fechaLocal(14);
+  plazoMaximo = 14;
 
   form = this.fb.nonNullable.group({
     libroId: ['', [Validators.required]],
-    usuarioId: ['', [Validators.required]],
+    dni: ['', [Validators.required, Validators.pattern(/^\d{8}$/)]],
     fechaEstimada: [fechaLocal(14), [Validators.required]],
     observacion: [''],
   });
   formEdicion = this.fb.nonNullable.group({
-    fechaEstimada: ['', [Validators.required]],
+    fechaEstimada: [''],
+    observacion: [''],
+  });
+  formEntregaReserva = this.fb.nonNullable.group({
+    diasPrestamo: [14, [Validators.required, Validators.min(1)]],
     observacion: [''],
   });
 
@@ -68,21 +105,21 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
     this.api.reglas().subscribe({
       next: (r) => {
         this.reglas = r;
+        this.plazoMaximo = r.plazoMaximoDias;
         this.maxFecha = fechaLocal(r.plazoMaximoDias);
         this.form.controls.fechaEstimada.setValue(this.maxFecha);
+        this.formEntregaReserva.controls.diasPrestamo.setValidators([
+          Validators.required,
+          Validators.min(1),
+          Validators.max(r.plazoMaximoDias),
+        ]);
         this.cdr.markForCheck();
       },
     });
     this.cargar();
     this.cargarIndicadores();
     this.cargarReservas();
-    this.api.usuarios().subscribe({
-      next: (d) => {
-        this.usuarios = d.filter((u) => u.rol === 'LECTOR');
-        this.cdr.markForCheck();
-      },
-      error: (e) => this.mostrarError(e, 'No se pudieron cargar los usuarios.'),
-    });
+    this.cargarPorEntregar();
     this.cargarLibros();
   }
 
@@ -136,6 +173,39 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Solicitudes web por recoger y reservas apartadas; con DNI, solo las de ese lector. */
+  cargarPorEntregar(): void {
+    const dni = this.dniEntrega.trim();
+    if (dni && !/^\d{8}$/.test(dni)) {
+      this.errorPorEntregar = 'El DNI debe tener 8 dígitos.';
+      return;
+    }
+    this.cargandoPorEntregar = true;
+    this.errorPorEntregar = '';
+    this.api.porEntregar(dni).subscribe({
+      next: (r) => {
+        this.porEntregar = r;
+        this.cargandoPorEntregar = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.porEntregar = null;
+        this.cargandoPorEntregar = false;
+        this.errorPorEntregar = mensajeError(e, 'No se pudo consultar lo pendiente de entrega.');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  limpiarDniEntrega(): void {
+    this.dniEntrega = '';
+    this.cargarPorEntregar();
+  }
+
+  get pendientesDeEntrega(): number {
+    return (this.porEntregar?.solicitudes.length ?? 0) + (this.porEntregar?.reservas.length ?? 0);
+  }
+
   cargarLibros(): void {
     this.api.libros().subscribe({
       next: (d) => {
@@ -150,6 +220,7 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
     this.cargar();
     this.cargarIndicadores();
     this.cargarReservas();
+    this.cargarPorEntregar();
     this.cargarLibros();
   }
 
@@ -176,12 +247,35 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
     this.cargar();
   }
 
-  // ---- Acciones ----
+  // ---- Registro en mostrador ----
 
   abrirRegistro(): void {
     this.limpiarAvisos();
-    this.form.reset({ libroId: '', usuarioId: '', fechaEstimada: this.maxFecha, observacion: '' });
+    this.lectorRegistro = null;
+    this.errorLector = '';
+    this.form.reset({ libroId: '', dni: '', fechaEstimada: this.maxFecha, observacion: '' });
     this.modal = true;
+  }
+
+  buscarLector(): void {
+    const control = this.form.controls.dni;
+    control.markAsTouched();
+    this.lectorRegistro = null;
+    this.errorLector = '';
+    if (control.invalid) return;
+    this.buscandoLector = true;
+    this.api.lectorPorDni(control.value.trim()).subscribe({
+      next: (l) => {
+        this.buscandoLector = false;
+        this.lectorRegistro = l;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.buscandoLector = false;
+        this.errorLector = mensajeError(e, 'No se encontró al lector.');
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   registrar(): void {
@@ -190,11 +284,15 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
       return;
     }
     const v = this.form.getRawValue();
+    if (!this.lectorRegistro || this.lectorRegistro.dni !== v.dni.trim()) {
+      this.errorLector = 'Busca al lector por su DNI antes de confirmar.';
+      return;
+    }
     this.limpiarAvisos();
     this.api
       .crearPrestamo({
         libroId: Number(v.libroId),
-        usuarioId: Number(v.usuarioId),
+        lectorId: this.lectorRegistro.id,
         fechaEstimada: v.fechaEstimada,
         observacion: v.observacion,
       })
@@ -208,26 +306,124 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
       });
   }
 
+  // ---- Entrega en mostrador ----
+
+  entregarSolicitud(p: Prestamo): void {
+    const dias = p.diasPrestamo ?? this.plazoMaximo;
+    const pregunta =
+      `¿Entregar “${p.libro.titulo}” a ${p.lector.nombreCompleto} (DNI ${p.lector.dni ?? '—'})? ` +
+      `El préstamo empieza hoy y vence el ${formatoFecha(fechaLocal(dias))} (${dias} días).`;
+    if (!confirm(pregunta)) return;
+    this.limpiarAvisos();
+    this.api.entregarSolicitud(p.id).subscribe({
+      next: (r) => {
+        this.ok = `Entregado. Devolución hasta el ${formatoFecha(r.fechaEstimada)}.`;
+        this.recargarTodo();
+      },
+      error: (e) => {
+        this.mostrarError(e, 'No se pudo registrar la entrega.');
+        this.recargarTodo(); // una solicitud vencida pasa a EXPIRADO
+      },
+    });
+  }
+
+  cancelarSolicitud(p: Prestamo): void {
+    if (!confirm(`¿Cancelar la solicitud de “${p.libro.titulo}” de ${p.lector.nombreCompleto}? El ejemplar se liberará.`))
+      return;
+    this.limpiarAvisos();
+    this.api.cancelarSolicitud(p.id).subscribe({
+      next: () => {
+        this.ok = 'Solicitud cancelada; el ejemplar quedó libre.';
+        this.recargarTodo();
+      },
+      error: (e) => this.mostrarError(e, 'No se pudo cancelar la solicitud.'),
+    });
+  }
+
+  /** Abre el diálogo para entregar el ejemplar apartado por una reserva. */
+  abrirEntregaReserva(r: Reserva): void {
+    this.limpiarAvisos();
+    this.entregaReserva = r;
+    this.formEntregaReserva.reset({ diasPrestamo: this.plazoMaximo, observacion: '' });
+  }
+
+  confirmarEntregaReserva(): void {
+    const r = this.entregaReserva;
+    if (!r || this.formEntregaReserva.invalid) {
+      this.formEntregaReserva.markAllAsTouched();
+      return;
+    }
+    const v = this.formEntregaReserva.getRawValue();
+    this.limpiarAvisos();
+    this.api
+      .entregarReserva(r.id, { diasPrestamo: Number(v.diasPrestamo), observacion: v.observacion.trim() || undefined })
+      .subscribe({
+        next: (p) => {
+          this.entregaReserva = null;
+          this.ok = `Reserva entregada. Devolución hasta el ${formatoFecha(p.fechaEstimada)}.`;
+          this.recargarTodo();
+        },
+        error: (e) => this.mostrarError(e, 'No se pudo entregar la reserva.'),
+      });
+  }
+
+  // ---- Préstamos ----
+
   abrirEdicion(p: Prestamo): void {
     this.limpiarAvisos();
     this.editando = p;
-    this.formEdicion.reset({ fechaEstimada: p.fechaEstimada, observacion: p.observacion ?? '' });
+    this.formEdicion.reset({ fechaEstimada: p.fechaEstimada ?? '', observacion: p.observacion ?? '' });
+  }
+
+  /** Solo los préstamos entregados tienen fecha de devolución editable. */
+  conFecha(p: Prestamo): boolean {
+    return p.etapa === 'ACTIVO' || p.etapa === 'DEVUELTO';
   }
 
   guardarEdicion(): void {
-    if (!this.editando || this.formEdicion.invalid) {
-      this.formEdicion.markAllAsTouched();
+    if (!this.editando) return;
+    const v = this.formEdicion.getRawValue();
+    const conFecha = this.conFecha(this.editando);
+    if (conFecha && !v.fechaEstimada) {
+      this.error = 'Indica la fecha de devolución.';
       return;
     }
-    const v = this.formEdicion.getRawValue();
-    this.api.actualizarPrestamo(this.editando.id, v).subscribe({
-      next: () => {
-        this.editando = null;
-        this.ok = 'Préstamo actualizado.';
+    this.api
+      .actualizarPrestamo(this.editando.id, {
+        fechaEstimada: conFecha ? v.fechaEstimada : null,
+        observacion: v.observacion,
+      })
+      .subscribe({
+        next: () => {
+          this.editando = null;
+          this.ok = 'Préstamo actualizado.';
+          this.cargar();
+          this.cargarIndicadores();
+        },
+        error: (e) => this.mostrarError(e, 'No se pudo actualizar el préstamo.'),
+      });
+  }
+
+  esPorVencer(p: Prestamo): boolean {
+    return p.etapa === 'ACTIVO' && porVencer(p, this.reglas?.diasAviso ?? 2);
+  }
+
+  /** El botón se oculta si ya no aplica; el resto de reglas (reservas, plazo) las valida la API. */
+  puedeRenovar(p: Prestamo): boolean {
+    if (p.etapa !== 'ACTIVO' || p.vencido) return false;
+    return !this.reglas || (p.renovaciones ?? 0) < this.reglas.maxRenovaciones;
+  }
+
+  renovar(p: Prestamo): void {
+    if (!confirm(`¿Renovar el préstamo de “${p.libro.titulo}” hasta el ${formatoFecha(this.maxFecha)}?`)) return;
+    this.limpiarAvisos();
+    this.api.renovarPrestamo(p.id).subscribe({
+      next: (r) => {
+        this.ok = `Préstamo renovado hasta el ${formatoFecha(r.fechaEstimada)}.`;
         this.cargar();
         this.cargarIndicadores();
       },
-      error: (e) => this.mostrarError(e, 'No se pudo actualizar el préstamo.'),
+      error: (e) => this.mostrarError(e, 'No se pudo renovar el préstamo.'),
     });
   }
 
@@ -251,7 +447,7 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   }
 
   pagarMulta(p: Prestamo): void {
-    if (!confirm(`¿Registrar el pago de ${soles(p.multa)} de ${p.usuario.nombre} ${p.usuario.apellido}?`)) return;
+    if (!confirm(`¿Registrar el pago de ${soles(p.multa)} de ${p.lector.nombreCompleto}?`)) return;
     this.limpiarAvisos();
     this.api.pagarMulta(p.id).subscribe({
       next: () => {
@@ -264,7 +460,8 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   }
 
   eliminar(p: Prestamo): void {
-    const extra = p.fechaDevolucion ? '' : ' El ejemplar volverá a estar disponible.';
+    const ocupaEjemplar = p.etapa === 'ACTIVO' || p.etapa === 'POR_RECOGER';
+    const extra = ocupaEjemplar ? ' El ejemplar volverá a estar disponible.' : '';
     if (!confirm(`¿Eliminar el préstamo de “${p.libro.titulo}”?${extra}`)) return;
     this.limpiarAvisos();
     this.api.borrarPrestamo(p.id).subscribe({
@@ -278,36 +475,32 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
   }
 
   cancelarReserva(r: Reserva): void {
-    if (!confirm(`¿Cancelar la reserva de “${r.libro.titulo}” de ${r.usuario.nombre} ${r.usuario.apellido}?`)) return;
+    if (!confirm(`¿Cancelar la reserva de “${r.libro.titulo}” de ${r.lector.nombreCompleto}?`)) return;
     this.limpiarAvisos();
     this.api.cancelarReserva(r.id).subscribe({
       next: () => {
         this.ok = 'Reserva cancelada.';
-        this.cargarReservas();
-        this.cargarIndicadores();
-        this.cargarLibros();
+        this.recargarTodo();
       },
       error: (e) => this.mostrarError(e, 'No se pudo cancelar la reserva.'),
     });
   }
 
-  /** Carga en el formulario de registro el libro y lector de una reserva con ejemplar apartado. */
-  entregarReserva(r: Reserva): void {
-    this.limpiarAvisos();
-    if (!this.libros.some((l) => l.id === r.libro.id)) this.libros = [r.libro, ...this.libros];
-    this.form.reset({
-      libroId: String(r.libro.id),
-      usuarioId: String(r.usuario.id),
-      fechaEstimada: this.maxFecha,
-      observacion: 'Entrega de reserva',
-    });
-    this.modal = true;
-  }
-
   etiquetaEstado(p: Prestamo): string {
-    if (p.estado === 'DEVUELTO') return 'Devuelto';
-    if (p.estado === 'VENCIDO') return `Vencido · ${p.diasRetraso} d`;
-    return 'En curso';
+    switch (p.estado) {
+      case 'POR_RECOGER':
+        return 'Por recoger';
+      case 'CANCELADO':
+        return 'Cancelado';
+      case 'EXPIRADO':
+        return 'Expirado (no recogido)';
+      case 'DEVUELTO':
+        return 'Devuelto';
+      case 'VENCIDO':
+        return `Vencido · ${p.diasRetraso} d`;
+      default:
+        return this.esPorVencer(p) ? `Por vencer · ${textoVence(p.diasParaVencer).toLowerCase()}` : 'En curso';
+    }
   }
 
   private limpiarAvisos(): void {

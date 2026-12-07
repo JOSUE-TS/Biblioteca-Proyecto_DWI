@@ -259,7 +259,8 @@
   gap: 10px;
   margin: 14px 0 4px;
 }
-.user-filter input {
+.user-filter input,
+.user-filter select {
   flex: 1;
   padding: 9px 11px;
   border: 1px solid #cfc7b7;
@@ -268,6 +269,9 @@
     15px 'DM Sans',
     Arial,
     sans-serif;
+}
+.user-filter select {
+  flex: 0 0 150px;
 }
 .user-meta {
   display: flex;

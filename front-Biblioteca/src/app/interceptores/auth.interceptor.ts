@@ -19,10 +19,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(peticion).pipe(
     catchError((e: HttpErrorResponse) => {
       // Token vencido o inválido: se cierra la sesión y se vuelve al login.
-      if (e.status === 401 && token && !esAcceso) {
+      // Solo la primera respuesta 401 actúa: logout() deja auth.token() en null, así que las demás
+      // (peticiones que estaban en curso con el mismo token) no repiten el cierre ni la navegación.
+      // Tampoco se cierra una sesión más nueva si responde tarde una petición hecha con un token anterior.
+      if (e.status === 401 && token && !esAcceso && auth.token() === token) {
         auth.logout();
+        const enLogin = router.url.split(/[?#]/)[0] === '/login';
         void router.navigate(['/login'], {
-          queryParams: { expirado: '1', returnUrl: router.url },
+          queryParams: enLogin ? { expirado: '1' } : { expirado: '1', returnUrl: router.url },
         });
       }
       return throwError(() => e);

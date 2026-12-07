@@ -1,9 +1,14 @@
 package com.example.biblioteca.servicio;
 
+import com.example.biblioteca.dto.DatosCuenta;
+import com.example.biblioteca.dto.DatosRegistro;
 import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.dto.Perfil;
+import com.example.biblioteca.modelo.Lector;
+import com.example.biblioteca.modelo.Prestamo;
 import com.example.biblioteca.modelo.Reserva;
 import com.example.biblioteca.modelo.Usuario;
+import com.example.biblioteca.repositorio.LectorRepositorio;
 import com.example.biblioteca.repositorio.PrestamoRepositorio;
 import com.example.biblioteca.repositorio.ReservaRepositorio;
 import com.example.biblioteca.repositorio.UsuarioRepositorio;
@@ -11,7 +16,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -20,21 +24,29 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Cuentas de acceso (correo, contraseña y rol). Los datos personales están en {@link Lector};
+ * eliminar una cuenta no borra al lector ni su historial.
+ */
 @Service
 public class UsuarioServicio {
     public static final int CLAVE_MINIMA = 8;
 
     private final UsuarioRepositorio usuarios;
+    private final LectorRepositorio lectores;
+    private final LectorServicio lectorServicio;
     private final PasswordEncoder claves;
     private final PrestamoRepositorio prestamos;
     private final ReservaRepositorio reservas;
     private final ValidadorLector validador;
     private final ReglasPrestamo reglas;
 
-    public UsuarioServicio(UsuarioRepositorio usuarios, PasswordEncoder claves,
-                           PrestamoRepositorio prestamos, ReservaRepositorio reservas,
+    public UsuarioServicio(UsuarioRepositorio usuarios, LectorRepositorio lectores, LectorServicio lectorServicio,
+                           PasswordEncoder claves, PrestamoRepositorio prestamos, ReservaRepositorio reservas,
                            ValidadorLector validador, ReglasPrestamo reglas) {
         this.usuarios = usuarios;
+        this.lectores = lectores;
+        this.lectorServicio = lectorServicio;
         this.claves = claves;
         this.prestamos = prestamos;
         this.reservas = reservas;
@@ -42,12 +54,11 @@ public class UsuarioServicio {
         this.reglas = reglas;
     }
 
-    public List<Usuario> listar() { return usuarios.findAll(Sort.by("apellido", "nombre")); }
+    public List<Usuario> listar() { return usuarios.findAll(Sort.by("email")); }
 
     public Pagina<Usuario> buscar(String texto, int pagina, int tamano) {
         String q = texto == null || texto.isBlank() ? "" : "%" + texto.trim().toLowerCase(Locale.ROOT) + "%";
-        var orden = PageRequest.of(Math.max(pagina, 0), Math.min(Math.max(tamano, 1), 100),
-                Sort.by("apellido", "nombre", "id"));
+        var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano), Sort.by("email", "id"));
         return Pagina.de(usuarios.buscar(q, orden));
     }
 
@@ -61,29 +72,78 @@ public class UsuarioServicio {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
     }
 
-    public Usuario crear(Usuario dato) {
-        validarClave(dato.getClave());
-        if (dato.getRol() == null) dato.setRol(Usuario.Rol.LECTOR);
-        dato.setDni(validarDni(dato.getDni(), dato.getRol(), null));
-        dato.setId(null);
-        if (dato.getEmail() != null) dato.setEmail(dato.getEmail().trim());
-        if (dato.getEmail() != null && usuarios.findByEmail(dato.getEmail()).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo.");
+    /**
+     * Lector enlazado a la cuenta que inició sesión. Lo usan los endpoints del lector
+     * (solicitar, reservar, mis préstamos); una cuenta sin lector no puede usarlos.
+     */
+    public Long lectorIdDe(String email) {
+        Lector lector = obtenerPorEmail(email).getLector();
+        if (lector == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Tu cuenta no está enlazada a un lector de la biblioteca.");
         }
-        // El código siempre lo asigna el sistema; se ignora cualquier valor enviado.
-        dato.setCodigo(generarCodigo(dato.getRol()));
-        dato.setClave(claves.encode(dato.getClave()));
-        return usuarios.save(dato);
+        return lector.getId();
     }
 
-    /** Código único con prefijo según el rol: LEC-XXXXXXXX para lectores y ADM-XXXXXXXX para administradores. */
-    private String generarCodigo(Usuario.Rol rol) {
-        String prefijo = rol == Usuario.Rol.ADMIN ? "ADM-" : "LEC-";
-        String codigo;
-        do {
-            codigo = prefijo + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        } while (usuarios.existsByCodigo(codigo));
-        return codigo;
+    // ---- Registro web ----
+
+    /**
+     * Crea la cuenta de un lector. Si ya existe un lector con ese DNI y sin cuenta (registrado en
+     * mostrador) se enlaza a él y se conservan sus datos; si no existe, se crea el lector.
+     */
+    @Transactional
+    public Usuario registrar(DatosRegistro datos) {
+        validarClave(datos.clave());
+        String email = correoLibre(datos.email(), null);
+        String dni = datos.dni() == null ? "" : datos.dni().trim();
+        if (!dni.matches("\\d{8}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El DNI debe tener 8 dígitos.");
+        }
+
+        Lector lector = lectores.findByDni(dni).orElse(null);
+        if (lector != null) {
+            if (usuarios.existsByLectorId(lector.getId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Ya existe una cuenta para ese DNI. Si olvidaste tu contraseña, acércate al mostrador.");
+            }
+            // Protección mínima: si en mostrador se registró un correo, debe ser el mismo.
+            if (lector.getCorreo() != null && !lector.getCorreo().equalsIgnoreCase(email)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Ese DNI ya está registrado en la biblioteca con otro correo. Usa ese correo o acércate al mostrador.");
+            }
+            if (lector.getCorreo() == null) lector.setCorreo(email);
+            if (lector.getTelefono() == null && datos.telefono() != null && !datos.telefono().isBlank()) {
+                lector.setTelefono(datos.telefono().trim());
+            }
+            lector = lectores.save(lector);
+        } else {
+            Lector nuevo = new Lector();
+            nuevo.setNombres(datos.nombres());
+            nuevo.setApellidos(datos.apellidos());
+            nuevo.setTelefono(datos.telefono());
+            nuevo.setCorreo(email);
+            lector = lectorServicio.crear(conDni(nuevo, dni));
+        }
+
+        Usuario cuenta = new Usuario();
+        cuenta.setEmail(email);
+        cuenta.setClave(claves.encode(datos.clave()));
+        cuenta.setRol(Usuario.Rol.LECTOR);
+        cuenta.setLector(lector);
+        return usuarios.save(cuenta);
+    }
+
+    // ---- Administración de cuentas ----
+
+    @Transactional
+    public Usuario crear(DatosCuenta datos) {
+        validarClave(datos.clave());
+        Usuario cuenta = new Usuario();
+        cuenta.setEmail(correoLibre(datos.email(), null));
+        cuenta.setRol(datos.rol());
+        cuenta.setLector(lectorParaCuenta(datos.rol(), datos.dniLector(), null, null));
+        cuenta.setClave(claves.encode(datos.clave()));
+        return usuarios.save(cuenta);
     }
 
     /**
@@ -91,40 +151,36 @@ public class UsuarioServicio {
      * emailActual es el correo de quien hace el cambio, para impedir que se quite a sí mismo el rol
      * o cambie su propio correo (su sesión dejaría de ser válida).
      */
-    public Usuario actualizar(Long id, Usuario dato, String emailActual) {
+    @Transactional
+    public Usuario actualizar(Long id, DatosCuenta datos, String emailActual) {
         Usuario actual = obtener(id);
         boolean esMiCuenta = actual.getEmail().equalsIgnoreCase(emailActual);
-        String nuevoEmail = dato.getEmail() == null ? actual.getEmail() : dato.getEmail().trim();
+        String nuevoEmail = datos.email() == null ? actual.getEmail() : datos.email().trim();
 
         if (esMiCuenta && !nuevoEmail.equalsIgnoreCase(actual.getEmail())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No puedes cambiar tu propio correo mientras tienes la sesión iniciada.");
         }
-        if (usuarios.existsByEmailAndIdNot(nuevoEmail, id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe otro usuario con ese correo.");
-        }
-        if (dato.getRol() != null && actual.getRol() == Usuario.Rol.ADMIN && dato.getRol() != Usuario.Rol.ADMIN) {
+        correoLibre(nuevoEmail, id);
+        Usuario.Rol rol = datos.rol() != null ? datos.rol() : actual.getRol();
+        if (actual.getRol() == Usuario.Rol.ADMIN && rol != Usuario.Rol.ADMIN) {
             if (esMiCuenta) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "No puedes quitarte el rol de administrador a ti mismo.");
             }
             verificarQuedaOtroAdmin();
         }
-        Usuario.Rol rolFinal = dato.getRol() != null ? dato.getRol() : actual.getRol();
-        actual.setDni(validarDni(dato.getDni(), rolFinal, id));
-        if (dato.getClave() != null && !dato.getClave().isBlank()) {
-            validarClave(dato.getClave());
-            actual.setClave(claves.encode(dato.getClave()));
+        if (datos.clave() != null && !datos.clave().isBlank()) {
+            validarClave(datos.clave());
+            actual.setClave(claves.encode(datos.clave()));
         }
-
-        actual.setNombre(dato.getNombre());
-        actual.setApellido(dato.getApellido());
-        // El código no se modifica: identifica al usuario desde su creación.
+        actual.setLector(lectorParaCuenta(rol, datos.dniLector(), id, actual.getLector()));
         actual.setEmail(nuevoEmail);
-        if (dato.getRol() != null) actual.setRol(dato.getRol());
+        actual.setRol(rol);
         return usuarios.save(actual);
     }
 
+    /** Elimina solo la cuenta: el lector, sus préstamos y reservas se conservan. */
     @Transactional
     public void eliminar(Long id, String emailActual) {
         Usuario usuario = obtener(id);
@@ -134,48 +190,53 @@ public class UsuarioServicio {
         if (usuario.getRol() == Usuario.Rol.ADMIN) {
             verificarQuedaOtroAdmin();
         }
-        long historial = prestamos.countByUsuarioId(id);
-        if (historial > 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No se puede eliminar a " + usuario.getNombre() + " " + usuario.getApellido() + ": tiene "
-                            + historial + (historial == 1 ? " préstamo registrado" : " préstamos registrados")
-                            + " en el historial.");
-        }
-        if (reservas.existsByUsuarioIdAndEstadoIn(id, Reserva.ACTIVAS)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No se puede eliminar: el usuario tiene reservas activas. Cancélalas primero.");
-        }
-        reservas.deleteByUsuarioId(id);
         usuarios.delete(usuario);
     }
 
-    // ---- Perfil del usuario que inició sesión ----
+    // ---- Perfil de la cuenta que inició sesión ----
 
+    @Transactional
     public Perfil perfil(String email) {
         Usuario usuario = obtenerPorEmail(email);
-        Long id = usuario.getId();
-        long activos = prestamos.countByUsuarioIdAndFechaDevolucionIsNull(id);
-        long vencidos = prestamos.countByUsuarioIdAndFechaDevolucionIsNullAndFechaEstimadaBefore(id, LocalDate.now());
-        BigDecimal deuda = prestamos.deudaDeUsuario(id);
-        long reservasActivas = reservas.countByUsuarioIdAndEstadoIn(id, Reserva.ACTIVAS);
+        Lector lector = usuario.getLector();
+        if (lector == null) {
+            return new Perfil(usuario, null, 0, 0, BigDecimal.ZERO, 0, 0,
+                    reglas.getMaxPrestamosActivos(), false, null);
+        }
+        Long id = lector.getId();
+        long vigentes = prestamos.countByLectorIdAndEtapaIn(id, Prestamo.VIGENTES);
+        long porRecoger = prestamos.countByLectorIdAndEtapaIn(id, List.of(Prestamo.Etapa.POR_RECOGER));
+        long vencidos = prestamos.countByLectorIdAndEtapaAndFechaEstimadaBefore(id, Prestamo.Etapa.ACTIVO, LocalDate.now());
+        BigDecimal deuda = prestamos.deudaDeLector(id);
+        long reservasActivas = reservas.countByLectorIdAndEstadoIn(id, Reserva.ACTIVAS);
         String motivo = validador.motivoBloqueo(id);
         if (motivo == null) motivo = validador.motivoLimite(id);
-        return new Perfil(usuario, activos, vencidos, deuda == null ? BigDecimal.ZERO : deuda,
-                reservasActivas, reglas.getMaxPrestamosActivos(), motivo == null, motivo);
+        return new Perfil(usuario, lector, vigentes, vencidos, deuda == null ? BigDecimal.ZERO : deuda,
+                reservasActivas, porRecoger, reglas.getMaxPrestamosActivos(), motivo == null, motivo);
     }
 
     /**
-     * El usuario edita su nombre. El DNI solo puede registrarlo él mismo si aún no tiene uno
-     * (cuentas antiguas); después solo el administrador puede corregirlo.
+     * El lector edita sus nombres, apellidos y teléfono. El DNI solo puede registrarlo él mismo si aún
+     * no tiene uno (lectores migrados de cuentas antiguas); después solo el administrador lo corrige.
      */
-    public Usuario actualizarPerfil(String email, String nombre, String apellido, String dni) {
+    @Transactional
+    public Lector actualizarPerfil(String email, String nombres, String apellidos, String telefono, String dni) {
         Usuario usuario = obtenerPorEmail(email);
-        usuario.setNombre(nombre.trim());
-        usuario.setApellido(apellido.trim());
-        if (usuario.getDni() == null && dni != null && !dni.isBlank()) {
-            usuario.setDni(validarDni(dni, usuario.getRol(), usuario.getId()));
+        Lector lector = usuario.getLector();
+        if (lector == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Tu cuenta no tiene datos de lector que editar.");
         }
-        return usuarios.save(usuario);
+        Lector cambios = new Lector();
+        cambios.setNombres(nombres);
+        cambios.setApellidos(apellidos);
+        cambios.setTelefono(telefono);
+        cambios.setCorreo(lector.getCorreo());
+        LectorServicio.copiarDatos(cambios, lector);
+        if (lector.getDni() == null && dni != null && !dni.isBlank()) {
+            lector.setDni(lectorServicio.validarDni(dni, lector.getId()));
+        }
+        return lectores.save(lector);
     }
 
     public void cambiarClave(String email, String claveActual, String claveNueva) {
@@ -204,26 +265,45 @@ public class UsuarioServicio {
         }
     }
 
-    /**
-     * Normaliza y valida el DNI: 8 dígitos y sin repetir. Obligatorio para lectores;
-     * opcional para administradores. idActual = null al crear.
-     */
-    private String validarDni(String dni, Usuario.Rol rol, Long idActual) {
-        String limpio = dni == null ? "" : dni.trim();
+    /** Correo sin espacios y no usado por otra cuenta (idActual = null al crear). */
+    private String correoLibre(String email, Long idActual) {
+        String limpio = email == null ? "" : email.trim();
         if (limpio.isEmpty()) {
-            if (rol == Usuario.Rol.LECTOR) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El DNI es obligatorio para los lectores.");
-            }
-            return null;
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo es obligatorio.");
         }
-        if (!limpio.matches("\\d{8}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El DNI debe tener 8 dígitos.");
-        }
-        boolean repetido = idActual == null ? usuarios.existsByDni(limpio) : usuarios.existsByDniAndIdNot(limpio, idActual);
-        if (repetido) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una cuenta registrada con ese DNI.");
+        boolean usado = idActual == null ? usuarios.findByEmail(limpio).isPresent()
+                : usuarios.existsByEmailAndIdNot(limpio, idActual);
+        if (usado) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo.");
         }
         return limpio;
+    }
+
+    /**
+     * Lector que se enlaza a la cuenta: obligatorio para LECTOR (se busca por DNI y no puede tener
+     * otra cuenta); una cuenta ADMIN no se enlaza a ningún lector. Al editar sin DNI se conserva el
+     * lector actual (caso de un lector migrado que aún no registra su DNI).
+     */
+    private Lector lectorParaCuenta(Usuario.Rol rol, String dniLector, Long idCuenta, Lector actual) {
+        if (rol == Usuario.Rol.ADMIN) return null;
+        String dni = dniLector == null ? "" : dniLector.trim();
+        if (dni.isEmpty() && actual != null) return actual;
+        if (dni.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Indica el DNI del lector al que pertenece la cuenta.");
+        }
+        Lector lector = lectorServicio.porDni(dni);
+        boolean tieneOtra = idCuenta == null ? usuarios.existsByLectorId(lector.getId())
+                : usuarios.existsByLectorIdAndIdNot(lector.getId(), idCuenta);
+        if (tieneOtra) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese lector ya tiene una cuenta.");
+        }
+        return lector;
+    }
+
+    private static Lector conDni(Lector lector, String dni) {
+        lector.setDni(dni);
+        return lector;
     }
 
     private void verificarQuedaOtroAdmin() {

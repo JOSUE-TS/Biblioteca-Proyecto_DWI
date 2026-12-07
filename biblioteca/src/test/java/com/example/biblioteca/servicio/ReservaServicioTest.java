@@ -5,13 +5,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
+import com.example.biblioteca.modelo.Lector;
 import com.example.biblioteca.modelo.Libro;
+import com.example.biblioteca.modelo.Prestamo;
 import com.example.biblioteca.modelo.Reserva;
-import com.example.biblioteca.modelo.Usuario;
+import com.example.biblioteca.repositorio.LectorRepositorio;
 import com.example.biblioteca.repositorio.LibroRepositorio;
 import com.example.biblioteca.repositorio.PrestamoRepositorio;
 import com.example.biblioteca.repositorio.ReservaRepositorio;
-import com.example.biblioteca.repositorio.UsuarioRepositorio;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -28,26 +29,26 @@ import org.springframework.web.server.ResponseStatusException;
 class ReservaServicioTest {
     @Mock ReservaRepositorio reservas;
     @Mock LibroRepositorio libros;
-    @Mock UsuarioRepositorio usuarios;
+    @Mock LectorRepositorio lectores;
     @Mock PrestamoRepositorio prestamos;
 
     ReservaServicio servicio;
-    final Usuario lector = Datos.lector(1);
-    final Usuario otroLector = Datos.lector(2);
+    final Lector lector = Datos.lector(1);
+    final Lector otroLector = Datos.lector(2);
     final Libro agotado = Datos.libro(10, 1, 0);
 
     @BeforeEach
     void preparar() {
         ReglasPrestamo reglas = Datos.reglas();
-        servicio = new ReservaServicio(reservas, libros, usuarios, prestamos,
-                new ValidadorLector(prestamos, usuarios, reglas), reglas);
+        servicio = new ReservaServicio(reservas, libros, lectores, prestamos,
+                new ValidadorLector(prestamos, lectores, reglas), reglas);
         lenient().when(reservas.save(any(Reserva.class))).thenAnswer(i -> i.getArgument(0));
     }
 
     @Test
     @DisplayName("No se puede reservar un libro con ejemplares disponibles")
     void rechazaSiHayEjemplares() {
-        when(usuarios.findById(1L)).thenReturn(Optional.of(lector));
+        when(lectores.findById(1L)).thenReturn(Optional.of(lector));
         when(libros.findById(10L)).thenReturn(Optional.of(Datos.libro(10, 2, 1)));
         var ex = assertThrows(ResponseStatusException.class, () -> servicio.reservar(10L, 1L));
         assertTrue(ex.getReason().contains("solicita el préstamo"));
@@ -56,7 +57,7 @@ class ReservaServicioTest {
     @Test
     @DisplayName("Reserva de un libro agotado: queda PENDIENTE con su posición en la cola")
     void reservaCorrecta() {
-        when(usuarios.findById(1L)).thenReturn(Optional.of(lector));
+        when(lectores.findById(1L)).thenReturn(Optional.of(lector));
         when(libros.findById(10L)).thenReturn(Optional.of(agotado));
         when(reservas.countByLibroIdAndEstadoAndFechaReservaBefore(eq(10L), eq(Reserva.Estado.PENDIENTE), any()))
                 .thenReturn(2L);
@@ -68,18 +69,18 @@ class ReservaServicioTest {
     @Test
     @DisplayName("No permite reservar dos veces el mismo libro")
     void rechazaDuplicada() {
-        when(usuarios.findById(1L)).thenReturn(Optional.of(lector));
+        when(lectores.findById(1L)).thenReturn(Optional.of(lector));
         when(libros.findById(10L)).thenReturn(Optional.of(agotado));
-        when(reservas.existsByUsuarioIdAndLibroIdAndEstadoIn(1L, 10L, Reserva.ACTIVAS)).thenReturn(true);
+        when(reservas.existsByLectorIdAndLibroIdAndEstadoIn(1L, 10L, Reserva.ACTIVAS)).thenReturn(true);
         assertThrows(ResponseStatusException.class, () -> servicio.reservar(10L, 1L));
     }
 
     @Test
     @DisplayName("Un lector con préstamos vencidos no puede reservar")
     void rechazaConVencidos() {
-        when(usuarios.findById(1L)).thenReturn(Optional.of(lector));
+        when(lectores.findById(1L)).thenReturn(Optional.of(lector));
         when(libros.findById(10L)).thenReturn(Optional.of(agotado));
-        when(prestamos.countByUsuarioIdAndFechaDevolucionIsNullAndFechaEstimadaBefore(eq(1L), any()))
+        when(prestamos.countByLectorIdAndEtapaAndFechaEstimadaBefore(eq(1L), eq(Prestamo.Etapa.ACTIVO), any()))
                 .thenReturn(2L);
         var ex = assertThrows(ResponseStatusException.class, () -> servicio.reservar(10L, 1L));
         assertTrue(ex.getReason().contains("2 préstamos vencidos"));
@@ -154,5 +155,25 @@ class ReservaServicioTest {
         assertEquals(1, libro.getEjemplaresDisponibles());
         assertTrue(libro.isDisponible());
         assertEquals(Reserva.Estado.DISPONIBLE, primera.getEstado());
+    }
+    @Test
+    @DisplayName("Un lector suspendido no puede reservar")
+    void suspendidoNoReserva() {
+        lector.setEstado(Lector.Estado.SUSPENDIDO);
+        when(lectores.findById(1L)).thenReturn(Optional.of(lector));
+        when(libros.findById(10L)).thenReturn(Optional.of(agotado));
+        var ex = assertThrows(ResponseStatusException.class, () -> servicio.reservar(10L, 1L));
+        assertTrue(ex.getReason().contains("suspendido"));
+        verify(reservas, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("No se reserva un libro que el lector ya tiene por recoger")
+    void rechazaSiLoTienePorRecoger() {
+        when(lectores.findById(1L)).thenReturn(Optional.of(lector));
+        when(libros.findById(10L)).thenReturn(Optional.of(agotado));
+        when(prestamos.existsByLectorIdAndLibroIdAndEtapaIn(1L, 10L, Prestamo.VIGENTES)).thenReturn(true);
+        var ex = assertThrows(ResponseStatusException.class, () -> servicio.reservar(10L, 1L));
+        assertTrue(ex.getReason().contains("por recoger"));
     }
 }

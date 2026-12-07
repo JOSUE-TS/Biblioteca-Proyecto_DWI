@@ -95,9 +95,9 @@ $env:ADMIN_CLAVE = "OtraClaveSegura2026"
 
 | Endpoint | Parámetros |
 |---|---|
-| `GET /prestamos/pagina` | `q`, `estado` (TODOS, ACTIVOS, VENCIDOS, DEVUELTOS, MULTAS), `pagina`, `tamano` |
-| `GET /libros/pagina` | `q`, `categoriaId`, `estado` (todos, disponibles, prestados), `pagina`, `tamano` |
-| `GET /usuarios/pagina` | `q`, `pagina`, `tamano` |
+| `GET /prestamos/pagina` | `q`, `estado` (TODOS, ACTIVOS, POR_VENCER, VENCIDOS, DEVUELTOS, MULTAS), `pagina`, `tamano` (máx. 50) |
+| `GET /libros/pagina` | `q`, `categoriaId`, `estado` (todos, disponibles, prestados), `pagina`, `tamano` (máx. 50) |
+| `GET /usuarios/pagina` | `q`, `pagina`, `tamano` (máx. 50) |
 | `GET /libros/resumen` | Totales del catálogo |
 
 Los endpoints anteriores (`GET /libros`, `/prestamos`, `/usuarios`) siguen funcionando.
@@ -122,7 +122,7 @@ No hace falta tocar MySQL a mano. Los préstamos antiguos se leen como "sin mult
 
 ## 10. Pruebas
 
-Hay 60 pruebas unitarias en `biblioteca/src/test/java/com/example/biblioteca/servicio/`. Cubren:
+Hay 81 pruebas unitarias en `biblioteca/src/test/java/com/example/biblioteca/servicio/`. Cubren:
 
 - Reglas de préstamo, multas y devoluciones.
 - Reservas.
@@ -174,3 +174,121 @@ El valor `v` cambia cada vez que se reemplaza la portada, para que el navegador 
 2. Reinicia MySQL.
 
 Si no lo cambias, el backend lo avisa al arrancar, y al subir una imagen grande responde: "La base de datos no acepta una imagen tan grande".
+
+## 12. Despliegue
+
+La guía completa está en [`DESPLIEGUE.md`](DESPLIEGUE.md). Incluye requisitos, variables de entorno, compilación, publicación con `java -jar` o Docker y Nginx, verificación, logs y HTTPS. Archivos agregados:
+
+| Archivo | Para qué sirve |
+|---|---|
+| `biblioteca/src/main/resources/application-prod.properties` | Perfil `prod` (detalle abajo). |
+| `biblioteca/Dockerfile` | Imagen del back-end en dos etapas (detalle abajo). |
+| `biblioteca/.dockerignore` | Deja fuera de la imagen `target/`, `uploads/` y los archivos del IDE. |
+| `deploy/nginx.conf` | Sirve Angular y reenvía `/api` al back-end (detalle abajo). |
+| `front-Biblioteca/angular.json` (configuración `spa`) y `npm run build:spa` | Build de producción como SPA estática con `index.html`, en `dist/front-Biblioteca-spa/browser`. `npm run build` no cambia. |
+
+**Perfil `prod`.** Lo sensible viene de variables de entorno sin valor por defecto: `DB_URL`, `DB_USUARIO`, `DB_CLAVE`, `JWT_SECRETO`, `ADMIN_EMAIL`, `ADMIN_CLAVE` y `CORS_ORIGENES`. Las opcionales son `JWT_DURACION_MINUTOS` y `SERVER_PORT`. Además:
+
+- `show-sql=false` y logs en nivel `INFO`.
+- `ddl-auto=update`, porque el proyecto no usa migraciones (Flyway) y Hibernate crea el esquema.
+
+**`biblioteca/Dockerfile`.**
+
+1. Compila con `maven:3.9-eclipse-temurin-21`.
+2. Ejecuta con `eclipse-temurin:21-jre`, con usuario no root, `EXPOSE 8080` y `SPRING_PROFILES_ACTIVE=prod`.
+
+**`deploy/nginx.conf`.**
+
+- Sirve los archivos de Angular.
+- Entrega `index.html` para cualquier ruta de Angular (`try_files $uri $uri/ /index.html`).
+- Reenvía `/api/` a `http://127.0.0.1:8080/` quitando el prefijo, igual que `proxy.conf.json`.
+- Permite subir portadas con `client_max_body_size 6m`.
+- Agrega cabeceras básicas de seguridad.
+
+**El front-end se publica como SPA estática con Nginx, no con SSR en Node.** Los motivos:
+
+- Todas las rutas ya usan `RenderMode.Client`.
+- La sesión está en `sessionStorage`, que el servidor no puede leer.
+- Nginx ya hace falta como proxy de `/api`.
+
+Un servidor Node no aportaría nada y sería un proceso más que mantener.
+
+## 13. Mejoras de la entrega final
+
+Todas las reglas se validan en el back-end (la API decide y responde `{"error": "..."}`); Angular
+repite las validaciones simples para avisar antes de enviar y muestra el mensaje de la API si algo se rechaza.
+
+### Reglas nuevas
+
+**Renovaciones controladas.**
+
+- Cada préstamo guarda un contador `renovaciones` (columna nueva; las filas antiguas cuentan 0).
+- Máximo `biblioteca.prestamo.max-renovaciones` renovaciones (2 por defecto).
+- No se renueva un préstamo devuelto, vencido, ni uno cuyo libro tiene reservas PENDIENTES de otros lectores.
+- La nueva fecha debe ser posterior a la actual y no superar el plazo máximo contado desde hoy.
+- El lector renueva sus préstamos desde "Mis préstamos"; si el préstamo no es suyo, la API responde 403.
+- En la pantalla del administrador hay un botón "Renovar", y **editar** un préstamo extendiendo la fecha
+  cuenta como renovación con las mismas reglas. Adelantar la fecha no puede dejarla antes de hoy.
+
+**Ejemplares coherentes al editar un libro.**
+
+- `ejemplaresTotales` no puede quedar por debajo de los prestados (préstamos sin devolver) más los
+  apartados para reservas (reservas DISPONIBLE). Se cuentan en la base, no solo con los contadores del libro.
+- Se recalculan `ejemplaresDisponibles` (siempre entre 0 y el total) y `disponible`.
+- Al devolver un libro, `ejemplaresDisponibles` ya no puede pasar del total.
+
+**Validaciones de libro (back-end y Angular).**
+
+- ISBN opcional; si se envía debe ser ISBN-10 (9 dígitos + dígito o X) o ISBN-13. Se aceptan guiones y espacios.
+- Año de publicación entre 1450 y el año actual (calculado, ya no fijo en 2026 en el HTML).
+
+**Avisos de vencimiento.**
+
+- Los préstamos que vencen en los próximos `biblioteca.prestamo.dias-aviso` días (2) se resaltan en
+  "Mis préstamos" y en el perfil del lector.
+- La pantalla de Préstamos del administrador tiene el filtro "Por vencer" (`estado=POR_VENCER`).
+- Cada préstamo incluye en el JSON `diasParaVencer` (calculado; null si ya se devolvió) y `renovaciones`.
+
+**Historial del lector.** "Mis préstamos" separa los préstamos en curso del historial (devueltos) e indica
+si la multa de cada uno está pagada o pendiente.
+
+### Correcciones
+
+| Problema | Solución |
+| --- | --- |
+| El login validaba `minLength(6)` y las contraseñas exigen 8. | El login solo exige que la contraseña no esté vacía: la longitud se valida al crearla o cambiarla, no al entrar. |
+| El formulario de libro descargaba todos los libros para editar uno. | Usa `GET /libros/{id}`. |
+| Los endpoints paginados aceptaban hasta 100 elementos. | `tamano` se limita a 50 (`Pagina.TAMANO_MAXIMO`) en libros, préstamos y usuarios. |
+| El administrador podía poner una fecha estimada pasada (el préstamo quedaba vencido al instante) y extender sin límite préstamos vencidos o con lectores esperando. | La fecha no puede ser anterior a hoy y toda extensión aplica las reglas de renovación. |
+| Al devolver un libro, los disponibles podían superar el total. | La consulta `liberar` no deja pasar de `ejemplaresTotales`. |
+| Al editar un libro, los ocupados se calculaban solo con los contadores, que podían estar desfasados. | Se usa el mayor entre los contadores y el conteo real de préstamos activos y apartados. |
+
+### Endpoint nuevo
+
+| Método | Ruta | Rol | Descripción |
+| --- | --- | --- | --- |
+| PUT | `/prestamos/{id}/renovar` | ADMIN o LECTOR (el lector, solo sus préstamos) | Cuerpo opcional `{"fechaEstimada": "yyyy-MM-dd"}`; sin fecha se aplica el plazo máximo desde hoy. |
+
+Cambios en endpoints existentes (compatibles):
+
+- `GET /prestamos/reglas` agrega `maxRenovaciones` y `diasAviso`.
+- `GET /prestamos/pagina` acepta `estado=POR_VENCER`.
+- `PUT /prestamos/{id}` aplica las reglas de renovación cuando se extiende la fecha.
+
+### Propiedades nuevas (`application.properties`)
+
+```properties
+biblioteca.prestamo.max-renovaciones=2
+biblioteca.prestamo.dias-aviso=2
+```
+
+### Base de datos
+
+Hibernate (`ddl-auto=update`) agrega la columna `renovaciones` a `prestamo`. No hace falta tocar la base a mano.
+
+### Pruebas nuevas
+
+- `RenovacionServicioTest`: límite de renovaciones, préstamo vencido, libro con reservas de otros,
+  lector ajeno (403), plazo desde hoy, edición del administrador y fecha pasada.
+- `LibroServicioTest`: ejemplares al aumentar y reducir, ocupados reales vs. contadores, disponibles
+  dentro de [0, total], ISBN-10/13 válidos e inválidos, año entre 1450 y el actual.

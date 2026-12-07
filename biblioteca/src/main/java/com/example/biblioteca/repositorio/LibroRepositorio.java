@@ -16,23 +16,31 @@ public interface LibroRepositorio extends JpaRepository<Libro, Long> {
     int ocupar(@Param("id") Long id);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Libro l set l.ejemplaresDisponibles = coalesce(l.ejemplaresDisponibles, case when l.disponible = true then 1 else 0 end) + 1, l.disponible = true where l.id = :id")
+    // Suma un ejemplar a los disponibles sin pasar del total (antes podía superarlo).
+    @Query("update Libro l set l.ejemplaresDisponibles = case "
+            + "when coalesce(l.ejemplaresDisponibles, case when l.disponible = true then 1 else 0 end) + 1 > coalesce(l.ejemplaresTotales, 1) "
+            + "then coalesce(l.ejemplaresTotales, 1) "
+            + "else coalesce(l.ejemplaresDisponibles, case when l.disponible = true then 1 else 0 end) + 1 end, "
+            + "l.disponible = true where l.id = :id")
     int liberar(@Param("id") Long id);
 
     long countByCategoriaId(Long categoriaId);
 
+    /** Libros en los que figura el autor (para impedir eliminarlo). */
+    long countByAutoresId(Long autorId);
+
     /** Libros con portada antigua en disco (/uploads/portadas/...), para migrarla a MySQL. */
     List<Libro> findByPortadaUrlStartingWith(String prefijo);
 
-    /** Catálogo paginado con búsqueda por texto, categoría (-1 = todas) y disponibilidad. */
+    /** Catálogo paginado: texto (título, cualquiera de sus autores, categoría o ISBN), categoría (-1 = todas) y disponibilidad. */
     @Query(value = "select l from Libro l left join l.categoria c where "
-            + "(:q = '' or lower(l.titulo) like :q or lower(l.autor) like :q "
+            + "(:q = '' or lower(l.titulo) like :q or exists (select a.id from Libro l2 join l2.autores a where l2.id = l.id and lower(a.nombre) like :q) "
             + "  or lower(coalesce(c.nombre, '')) like :q or lower(coalesce(l.isbn, '')) like :q) "
             + "and (:categoriaId < 0 or c.id = :categoriaId) "
             + "and (:estado = 'todos' or (:estado = 'disponibles' and l.disponible = true) "
             + "  or (:estado = 'prestados' and l.disponible = false))",
             countQuery = "select count(l) from Libro l left join l.categoria c where "
-            + "(:q = '' or lower(l.titulo) like :q or lower(l.autor) like :q "
+            + "(:q = '' or lower(l.titulo) like :q or exists (select a.id from Libro l2 join l2.autores a where l2.id = l.id and lower(a.nombre) like :q) "
             + "  or lower(coalesce(c.nombre, '')) like :q or lower(coalesce(l.isbn, '')) like :q) "
             + "and (:categoriaId < 0 or c.id = :categoriaId) "
             + "and (:estado = 'todos' or (:estado = 'disponibles' and l.disponible = true) "

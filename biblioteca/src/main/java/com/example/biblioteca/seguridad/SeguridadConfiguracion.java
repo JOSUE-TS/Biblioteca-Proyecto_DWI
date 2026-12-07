@@ -76,11 +76,15 @@ public class SeguridadConfiguracion {
                         .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/registro").permitAll()
                         // Imagen de portada: pública para que <img src> funcione sin token. Solo GET.
                         .requestMatchers(HttpMethod.GET, "/libros/*/portada").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/libros", "/libros/**", "/categorias", "/categorias/**")
+                        .requestMatchers(HttpMethod.GET, "/libros", "/libros/**", "/categorias", "/categorias/**",
+                                "/autores", "/autores/**")
                         .hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers(HttpMethod.GET, "/prestamos/mios", "/prestamos/reglas")
                         .hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers(HttpMethod.POST, "/prestamos/solicitar").hasAnyRole("ADMIN", "LECTOR")
+                        .requestMatchers(HttpMethod.PUT, "/prestamos/*/renovar").hasAnyRole("ADMIN", "LECTOR")
+                        // El lector puede anular su solicitud mientras esté por recoger (el servicio valida que sea suya).
+                        .requestMatchers(HttpMethod.PUT, "/prestamos/*/cancelar").hasAnyRole("ADMIN", "LECTOR")
                         // Reservas: cada lector gestiona las suyas; el listado general es del administrador.
                         .requestMatchers(HttpMethod.GET, "/reservas/mias").hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers(HttpMethod.POST, "/reservas").hasAnyRole("ADMIN", "LECTOR")
@@ -88,6 +92,7 @@ public class SeguridadConfiguracion {
                         // Perfil propio: ver datos, editar nombre y cambiar contraseña.
                         .requestMatchers("/perfil", "/perfil/**").hasAnyRole("ADMIN", "LECTOR")
                         .requestMatchers("/libros", "/libros/**", "/categorias", "/categorias/**",
+                                "/autores", "/autores/**", "/lectores", "/lectores/**",
                                 "/usuarios", "/usuarios/**", "/prestamos", "/prestamos/**",
                                 "/reservas", "/reservas/**", "/reportes", "/reportes/**")
                         .hasRole("ADMIN")

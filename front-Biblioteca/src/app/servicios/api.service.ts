@@ -1,10 +1,14 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
+  Autor,
   Categoria,
+  EstadoLector,
+  Lector,
   Libro,
   Pagina,
   Perfil,
+  PorEntregar,
   Prestamo,
   Reglas,
   Reporte,
@@ -13,7 +17,18 @@ import {
   Usuario,
 } from '../modelos/modelos';
 import { environment } from '../../environments/environment';
-type LibroPayload = Omit<Partial<Libro>, 'categoria'> & { categoria?: { id: number } | null };
+type LibroPayload = Omit<Partial<Libro>, 'categoria' | 'autores' | 'autoresTexto'> & {
+  categoria?: { id: number } | null;
+  autores: { id: number }[];
+};
+/** Datos de una cuenta: el DNI enlaza las cuentas LECTOR con su lector. */
+export interface DatosCuenta {
+  email: string;
+  clave?: string;
+  rol: 'ADMIN' | 'LECTOR';
+  dniLector?: string | null;
+}
+export type DatosLector = Pick<Lector, 'nombres' | 'apellidos' | 'dni' | 'telefono' | 'correo'>;
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -23,6 +38,9 @@ export class ApiService {
   // ---- Libros ----
   libros() {
     return this.http.get<Libro[]>(`${this.base}/libros`);
+  }
+  libro(id: number) {
+    return this.http.get<Libro>(`${this.base}/libros/${id}`);
   }
   librosPagina(filtro: {
     q?: string;
@@ -82,6 +100,41 @@ export class ApiService {
     return this.http.delete<void>(`${this.base}/categorias/${id}`);
   }
 
+  // ---- Autores ----
+  autores(q = '') {
+    return this.http.get<Autor[]>(`${this.base}/autores`, { params: new HttpParams().set('q', q) });
+  }
+  guardarAutor(autor: Pick<Autor, 'nombre'>, id?: number) {
+    return id
+      ? this.http.put<Autor>(`${this.base}/autores/${id}`, autor)
+      : this.http.post<Autor>(`${this.base}/autores`, autor);
+  }
+  borrarAutor(id: number) {
+    return this.http.delete<void>(`${this.base}/autores/${id}`);
+  }
+
+  // ---- Lectores ----
+  lectoresPagina(filtro: { q?: string; estado?: string; pagina?: number; tamano?: number }) {
+    const params = new HttpParams()
+      .set('q', filtro.q ?? '')
+      .set('estado', filtro.estado ?? 'TODOS')
+      .set('pagina', filtro.pagina ?? 0)
+      .set('tamano', filtro.tamano ?? 10);
+    return this.http.get<Pagina<Lector>>(`${this.base}/lectores/pagina`, { params });
+  }
+  lectorPorDni(dni: string) {
+    return this.http.get<Lector>(`${this.base}/lectores/dni/${encodeURIComponent(dni)}`);
+  }
+  guardarLector(lector: DatosLector, id?: number) {
+    return id
+      ? this.http.put<Lector>(`${this.base}/lectores/${id}`, lector)
+      : this.http.post<Lector>(`${this.base}/lectores`, lector);
+  }
+  cambiarEstadoLector(id: number, estado: EstadoLector) {
+    const accion = estado === 'SUSPENDIDO' ? 'suspender' : 'activar';
+    return this.http.put<Lector>(`${this.base}/lectores/${id}/${accion}`, {});
+  }
+
   // ---- Préstamos ----
   reglas() {
     return this.http.get<Reglas>(`${this.base}/prestamos/reglas`);
@@ -100,19 +153,43 @@ export class ApiService {
   misPrestamos() {
     return this.http.get<Prestamo[]>(`${this.base}/prestamos/mios`);
   }
-  solicitarPrestamo(data: { libroId: number; fechaEstimada: string; observacion?: string }) {
+  /** Pedido web: queda POR_RECOGER; el plazo de días empieza al recogerlo en mostrador. */
+  solicitarPrestamo(data: { libroId: number; diasPrestamo: number; observacion?: string }) {
     return this.http.post<Prestamo>(`${this.base}/prestamos/solicitar`, data);
   }
+  /** Anula una solicitud por recoger (el lector, las suyas; el administrador, cualquiera). */
+  cancelarSolicitud(id: number) {
+    return this.http.put<Prestamo>(`${this.base}/prestamos/${id}/cancelar`, {});
+  }
+  porEntregar(dni = '') {
+    return this.http.get<PorEntregar>(`${this.base}/prestamos/por-entregar`, {
+      params: new HttpParams().set('dni', dni),
+    });
+  }
+  entregarSolicitud(id: number) {
+    return this.http.put<Prestamo>(`${this.base}/prestamos/${id}/entregar`, {});
+  }
+  entregarReserva(id: number, data: { diasPrestamo: number; observacion?: string }) {
+    return this.http.put<Prestamo>(`${this.base}/reservas/${id}/entregar`, data);
+  }
+  /** Préstamo en mostrador: el libro se entrega en el momento. */
   crearPrestamo(data: {
     libroId: number;
-    usuarioId: number;
+    lectorId: number;
     fechaEstimada: string;
     observacion: string;
   }) {
     return this.http.post<Prestamo>(`${this.base}/prestamos`, data);
   }
-  actualizarPrestamo(id: number, data: { fechaEstimada: string; observacion?: string }) {
+  actualizarPrestamo(id: number, data: { fechaEstimada?: string | null; observacion?: string }) {
     return this.http.put<Prestamo>(`${this.base}/prestamos/${id}`, data);
+  }
+  /** Renueva un préstamo. Sin fecha, el back-end aplica el plazo máximo contado desde hoy. */
+  renovarPrestamo(id: number, fechaEstimada?: string) {
+    return this.http.put<Prestamo>(
+      `${this.base}/prestamos/${id}/renovar`,
+      fechaEstimada ? { fechaEstimada } : {},
+    );
   }
   devolver(id: number) {
     return this.http.put<Prestamo>(`${this.base}/prestamos/${id}/devolver`, {});
@@ -149,7 +226,7 @@ export class ApiService {
       .set('tamano', filtro.tamano ?? 10);
     return this.http.get<Pagina<Usuario>>(`${this.base}/usuarios/pagina`, { params });
   }
-  guardarUsuario(usuario: Partial<Usuario> & { clave?: string }, id?: number) {
+  guardarUsuario(usuario: DatosCuenta, id?: number) {
     return id
       ? this.http.put<Usuario>(`${this.base}/usuarios/${id}`, usuario)
       : this.http.post<Usuario>(`${this.base}/usuarios`, usuario);
@@ -162,8 +239,8 @@ export class ApiService {
   perfil() {
     return this.http.get<Perfil>(`${this.base}/perfil`);
   }
-  actualizarPerfil(datos: { nombre: string; apellido: string; dni?: string }) {
-    return this.http.put<Usuario>(`${this.base}/perfil`, datos);
+  actualizarPerfil(datos: { nombres: string; apellidos: string; telefono?: string; dni?: string }) {
+    return this.http.put<Lector>(`${this.base}/perfil`, datos);
   }
   cambiarClave(datos: { claveActual: string; claveNueva: string }) {
     return this.http.put<{ mensaje: string }>(`${this.base}/perfil/clave`, datos);

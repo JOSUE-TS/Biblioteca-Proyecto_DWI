@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ApiService } from '../../../servicios/api.service';
+import { ApiService, DatosCuenta } from '../../../servicios/api.service';
 import { AuthService } from '../../../servicios/auth.service';
 import { Usuario } from '../../../modelos/modelos';
 import { mensajeError } from '../../../servicios/utilidades';
@@ -28,16 +28,18 @@ export class GestionUsuariosComponent implements OnInit, OnDestroy {
   totalPaginas = 0;
   private temporizador?: ReturnType<typeof setTimeout>;
   editando?: number;
-  /** Código del usuario en edición (lo genera el sistema y no se modifica). */
-  codigoActual = '';
+  /** Lector enlazado a la cuenta en edición. */
+  lectorActual: Usuario['lector'] = null;
   cargando = true;
   guardando = false;
   error = '';
   mensaje = '';
 
+  /**
+   * Solo datos de acceso. Los datos personales están en el lector (pantalla Lectores);
+   * una cuenta LECTOR se enlaza al lector con el DNI indicado.
+   */
   readonly form = this.fb.nonNullable.group({
-    nombre: ['', [Validators.required, Validators.maxLength(80)]],
-    apellido: ['', [Validators.required, Validators.maxLength(80)]],
     dni: ['', [Validators.required, Validators.pattern(/^\d{8}$/)]],
     email: ['', [Validators.required, Validators.email]],
     clave: ['', [Validators.minLength(8)]],
@@ -46,7 +48,7 @@ export class GestionUsuariosComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.prepararClave();
-    // El DNI es obligatorio para lectores y opcional para administradores.
+    // Las cuentas LECTOR necesitan el DNI de su lector; las ADMIN no se enlazan.
     this.form.controls.rol.valueChanges.subscribe(() => this.prepararDni());
     this.cargar();
   }
@@ -96,13 +98,11 @@ export class GestionUsuariosComponent implements OnInit, OnDestroy {
     this.form.controls.rol.enable();
     this.form.controls.email.enable();
     this.editando = u.id;
-    this.codigoActual = u.codigo;
+    this.lectorActual = u.lector ?? null;
     this.mensaje = '';
     this.error = '';
     this.form.setValue({
-      nombre: u.nombre,
-      apellido: u.apellido,
-      dni: u.dni ?? '',
+      dni: u.lector?.dni ?? '',
       email: u.email,
       clave: '',
       rol: u.rol,
@@ -118,7 +118,7 @@ export class GestionUsuariosComponent implements OnInit, OnDestroy {
 
   cancelarEdicion(): void {
     this.editando = undefined;
-    this.codigoActual = '';
+    this.lectorActual = null;
     this.form.reset();
     this.form.controls.rol.enable();
     this.form.controls.email.enable();
@@ -129,8 +129,12 @@ export class GestionUsuariosComponent implements OnInit, OnDestroy {
 
   private prepararDni(): void {
     const dni = this.form.controls.dni;
+    // Un lector antiguo sin DNI puede seguir editándose: se conserva su enlace.
+    const sinDniPrevio = !!this.lectorActual && !this.lectorActual.dni;
     const patron = Validators.pattern(/^\d{8}$/);
-    dni.setValidators(this.form.controls.rol.value === 'ADMIN' ? [patron] : [Validators.required, patron]);
+    dni.setValidators(
+      this.form.controls.rol.value === 'ADMIN' || sinDniPrevio ? [patron] : [Validators.required, patron],
+    );
     dni.updateValueAndValidity({ emitEvent: false });
   }
 
@@ -152,26 +156,24 @@ export class GestionUsuariosComponent implements OnInit, OnDestroy {
     this.error = '';
     this.mensaje = '';
     const v = this.form.getRawValue();
-    const datos: Partial<Usuario> & { clave?: string } = {
-      nombre: v.nombre.trim(),
-      apellido: v.apellido.trim(),
-      dni: v.dni.trim(),
+    const datos: DatosCuenta = {
       email: v.email.trim(),
       rol: v.rol,
+      dniLector: v.rol === 'LECTOR' ? v.dni.trim() || null : null,
     };
     if (v.clave) datos.clave = v.clave;
     const eraEdicion = !!this.editando;
     this.api.guardarUsuario(datos, this.editando).subscribe({
       next: () => {
         this.guardando = false;
-        this.mensaje = eraEdicion ? 'Usuario actualizado.' : 'Usuario creado.';
+        this.mensaje = eraEdicion ? 'Cuenta actualizada.' : 'Cuenta creada.';
         this.cancelarEdicion();
         this.cargar();
         this.cdr.markForCheck();
       },
       error: (e) => {
         this.guardando = false;
-        this.error = mensajeError(e, 'No se pudo guardar el usuario. Revisa los datos e inténtalo de nuevo.');
+        this.error = mensajeError(e, 'No se pudo guardar la cuenta. Revisa los datos e inténtalo de nuevo.');
         this.cdr.markForCheck();
       },
     });
@@ -179,18 +181,21 @@ export class GestionUsuariosComponent implements OnInit, OnDestroy {
 
   borrar(u: Usuario): void {
     if (this.esYo(u)) return;
-    if (!confirm(`¿Eliminar a ${u.nombre} ${u.apellido}?`)) return;
+    const aviso = u.lector
+      ? `¿Eliminar la cuenta ${u.email}? El lector ${u.lector.nombreCompleto} y su historial se conservan.`
+      : `¿Eliminar la cuenta ${u.email}?`;
+    if (!confirm(aviso)) return;
     this.error = '';
     this.mensaje = '';
     this.api.borrarUsuario(u.id).subscribe({
       next: () => {
-        this.mensaje = 'Usuario eliminado.';
+        this.mensaje = 'Cuenta eliminada.';
         if (this.editando === u.id) this.cancelarEdicion();
         if (this.filtrados.length === 1 && this.pagina > 0) this.pagina--;
         this.cargar();
       },
       error: (e) => {
-        this.error = mensajeError(e, 'No se pudo eliminar el usuario.');
+        this.error = mensajeError(e, 'No se pudo eliminar la cuenta.');
         this.cdr.markForCheck();
       },
     });

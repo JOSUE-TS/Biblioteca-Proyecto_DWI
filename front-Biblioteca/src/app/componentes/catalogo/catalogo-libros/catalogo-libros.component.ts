@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angula
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
 import { AuthService } from '../../../servicios/auth.service';
-import { fechaLocal, mensajeError } from '../../../servicios/utilidades';
+import { formatoFecha, mensajeError } from '../../../servicios/utilidades';
 import { Categoria, Libro, Reglas, ResumenCatalogo } from '../../../modelos/modelos';
 import { PaginadorComponent } from '../../compartidos/paginador.component';
 
@@ -35,9 +35,9 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
   error = '';
   mensaje = '';
   seleccionado: Libro | null = null;
-  readonly hoy = fechaLocal();
-  maxFecha = fechaLocal(14);
-  fechaEstimada = fechaLocal(14);
+  /** Días de préstamo que elige el lector; se cuentan desde que lo recoge en mostrador. */
+  plazoMaximo = 14;
+  diasPrestamo = 14;
   solicitando = false;
 
   get disponibles(): number {
@@ -61,8 +61,8 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
     this.api.reglas().subscribe({
       next: (r) => {
         this.reglas = r;
-        this.maxFecha = fechaLocal(r.plazoMaximoDias);
-        this.fechaEstimada = this.maxFecha;
+        this.plazoMaximo = r.plazoMaximoDias;
+        this.diasPrestamo = r.plazoMaximoDias;
         this.cdr.markForCheck();
       },
     });
@@ -143,7 +143,7 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
   abrir(libro: Libro): void {
     this.error = '';
     this.mensaje = '';
-    this.fechaEstimada = this.maxFecha;
+    this.diasPrestamo = this.plazoMaximo;
     this.seleccionado = libro;
   }
 
@@ -162,16 +162,20 @@ export class CatalogoLibrosComponent implements OnInit, OnDestroy {
 
   solicitarPrestamo(): void {
     if (!this.seleccionado || !this.seleccionado.disponible || this.solicitando) return;
-    if (this.fechaEstimada < this.hoy || this.fechaEstimada > this.maxFecha) {
-      this.error = `Elige una fecha de devolución entre hoy y el ${this.maxFecha}.`;
+    const dias = Number(this.diasPrestamo);
+    if (!Number.isInteger(dias) || dias < 1 || dias > this.plazoMaximo) {
+      this.error = `Elige entre 1 y ${this.plazoMaximo} días de préstamo.`;
       return;
     }
     this.solicitando = true;
     this.error = '';
     const titulo = this.seleccionado.titulo;
-    this.api.solicitarPrestamo({ libroId: this.seleccionado.id, fechaEstimada: this.fechaEstimada }).subscribe({
-      next: () => {
-        this.mensaje = `Préstamo de “${titulo}” registrado. Devuélvelo antes del ${this.fechaEstimada}.`;
+    this.api.solicitarPrestamo({ libroId: this.seleccionado.id, diasPrestamo: dias }).subscribe({
+      next: (p) => {
+        this.mensaje =
+          `Te apartamos un ejemplar de “${titulo}”. Recógelo en el mostrador con tu DNI hasta el ` +
+          `${formatoFecha(p.fechaLimiteRecojo)}; el plazo de ${dias} ${dias === 1 ? 'día' : 'días'} ` +
+          'empieza cuando lo recojas. Puedes cancelarlo en «Mis préstamos».';
         this.seleccionado = null;
         this.solicitando = false;
         this.cargar();
