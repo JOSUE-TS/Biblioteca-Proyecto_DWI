@@ -1,0 +1,76 @@
+<section class="category-page">
+  <a routerLink="/catalogo" class="category-back">← Volver al catálogo</a>
+  <header class="category-heading">
+    <div>
+      <h1>Editoriales</h1>
+      <p>Se toman de los libros registrados. Al renombrar una, cambia en todos sus libros.</p>
+    </div>
+    <span class="category-count">{{ editoriales.length }} {{ editoriales.length === 1 ? 'editorial' : 'editoriales' }}</span>
+  </header>
+
+  @if (mensaje) {
+    <p class="category-message success">{{ mensaje }}</p>
+  }
+  @if (error) {
+    <p class="category-message error">{{ error }}</p>
+  }
+
+  <div class="category-layout">
+    <form class="category-form" [formGroup]="form" (ngSubmit)="guardar()">
+      <h2>Renombrar editorial</h2>
+      @if (editando) {
+        <p>Actual: <strong>{{ editando.nombre }}</strong> ({{ editando.libros }} {{ editando.libros === 1 ? 'libro' : 'libros' }})</p>
+        <label
+          >Nuevo nombre *
+          <input formControlName="nombre" maxlength="255" />
+          @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+            <small>Escribe un nombre de hasta 255 caracteres.</small>
+          }
+        </label>
+        <div class="category-actions">
+          <button type="button" class="category-cancel" (click)="cancelarEdicion()">Cancelar</button>
+          <button type="submit" class="category-save" [disabled]="guardando">
+            {{ guardando ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+        </div>
+      } @else {
+        <p>Elige “Renombrar” en una editorial de la lista para corregir su nombre.</p>
+      }
+    </form>
+
+    <section class="category-list" aria-label="Editoriales registradas">
+      <div class="category-list-head">
+        <h2>Índice de editoriales</h2>
+        <span>SEGÚN LOS LIBROS DEL CATÁLOGO</span>
+      </div>
+      <input
+        class="category-search"
+        type="search"
+        placeholder="Buscar editorial"
+        aria-label="Buscar editorial"
+        [value]="busqueda"
+        (input)="busqueda = $any($event.target).value"
+      />
+      @if (cargando) {
+        <p class="category-empty">Cargando editoriales…</p>
+      } @else if (filtradas.length) {
+        @for (e of filtradas; track e.nombre) {
+          <article class="category-row">
+            <div>
+              <h3>{{ e.nombre }}</h3>
+              <p>{{ e.libros }} {{ e.libros === 1 ? 'libro' : 'libros' }}</p>
+            </div>
+            <div class="category-row-actions">
+              <a class="row-link" [routerLink]="['/catalogo']" [queryParams]="{ editorial: e.nombre }">Ver libros</a>
+              <button type="button" (click)="editar(e)">Renombrar</button>
+            </div>
+          </article>
+        }
+      } @else if (busqueda) {
+        <p class="category-empty">Ninguna editorial coincide con la búsqueda.</p>
+      } @else {
+        <p class="category-empty">Ningún libro tiene editorial registrada.</p>
+      }
+    </section>
+  </div>
+</section>

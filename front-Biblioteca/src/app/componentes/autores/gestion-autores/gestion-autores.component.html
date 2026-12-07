@@ -1,0 +1,99 @@
+<section class="category-page">
+  <a routerLink="/catalogo" class="category-back">← Volver al catálogo</a>
+  <header class="category-heading">
+    <div>
+      <h1>Autores</h1>
+      <p>Un libro puede tener varios autores. Un autor solo se elimina si no figura en ningún libro.</p>
+    </div>
+    <span class="category-count">{{ total }} {{ total === 1 ? 'autor' : 'autores' }}</span>
+  </header>
+
+  @if (mensaje) {
+    <p class="category-message success">{{ mensaje }}</p>
+  }
+  @if (error) {
+    <p class="category-message error">{{ error }}</p>
+  }
+
+  <div class="category-layout">
+    <form class="category-form" [formGroup]="form" (ngSubmit)="guardar()">
+      <h2>{{ editando ? 'Editar autor' : 'Nuevo autor' }}</h2>
+      <label
+        >Nombre completo *
+        <input formControlName="nombre" maxlength="150" placeholder="Ej. César Vallejo" />
+        @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+          <small>Escribe un nombre de hasta 150 caracteres.</small>
+        }
+      </label>
+      <div class="category-actions">
+        @if (editando) {
+          <button type="button" class="category-cancel" (click)="cancelarEdicion()">Cancelar</button>
+        }
+        <button type="submit" class="category-save" [disabled]="guardando">
+          {{ guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear autor' }}
+        </button>
+      </div>
+    </form>
+
+    <section class="category-list" aria-label="Autores registrados">
+      <div class="category-list-head">
+        <h2>Índice de autores</h2>
+        <span>AUTORES DE LA COLECCIÓN</span>
+      </div>
+      <input
+        class="category-search"
+        type="search"
+        placeholder="Buscar autor"
+        aria-label="Buscar autor"
+        [value]="busqueda"
+        (input)="buscar($any($event.target).value)"
+      />
+      @if (cargando) {
+        <p class="category-empty">Cargando autores…</p>
+      } @else if (autores.length) {
+        @for (autor of autores; track autor.id) {
+          <article class="category-row">
+            <div>
+              <h3>{{ autor.nombre }}</h3>
+              <p>
+                {{ autor.cantidadLibros ?? 0 }}
+                {{ autor.cantidadLibros === 1 ? 'libro' : 'libros' }}
+              </p>
+            </div>
+            <div class="category-row-actions">
+              @if (autor.cantidadLibros) {
+                <a
+                  class="row-link"
+                  [routerLink]="['/catalogo']"
+                  [queryParams]="{ autorId: autor.id, autor: autor.nombre }"
+                  >Ver libros</a
+                >
+              }
+              <button type="button" (click)="editar(autor)">Editar</button>
+              <button
+                type="button"
+                (click)="borrar(autor)"
+                [disabled]="!!autor.cantidadLibros"
+                [title]="autor.cantidadLibros ? 'Quítalo primero de sus libros' : 'Eliminar autor'"
+              >
+                Eliminar
+              </button>
+            </div>
+          </article>
+        }
+        <app-paginador
+          [pagina]="pagina"
+          [totalPaginas]="totalPaginas"
+          [total]="total"
+          [tamano]="tamano"
+          etiqueta="autores"
+          (cambiar)="irAPagina($event)"
+        />
+      } @else if (busqueda) {
+        <p class="category-empty">Ningún autor coincide con la búsqueda.</p>
+      } @else {
+        <p class="category-empty">Aún no hay autores registrados.</p>
+      }
+    </section>
+  </div>
+</section>

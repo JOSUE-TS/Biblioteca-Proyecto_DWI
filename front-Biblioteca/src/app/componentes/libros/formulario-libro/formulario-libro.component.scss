@@ -11,7 +11,7 @@
 .back {
   color: #65745f;
   text-decoration: none;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .back:hover {
@@ -23,7 +23,7 @@
 }
 
 .eyebrow {
-  font-size: 10px;
+  font-size: 13px;
   letter-spacing: 0.15em;
   font-weight: 700;
   color: #76846f;
@@ -37,7 +37,7 @@
 
 .form-heading p,
 .hint {
-  font-size: 13px;
+  font-size: 16px;
   color: #7c837c;
   margin: 0;
 }
@@ -50,25 +50,24 @@
 }
 
 .form-card h2 {
-  font: 600 17px Georgia;
+  font: 600 18px Georgia;
   color: #29382f;
   margin: 0 0 7px;
 }
 
 .hint {
-  font-size: 11px;
+  font-size: 14px;
   margin-bottom: 23px;
 }
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: 1fr 1fr;
   gap: 18px 16px;
 }
 
 .fields label {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 650;
   color: #465149;
   display: grid;
@@ -85,7 +84,7 @@
   border: 1px solid #dedfd8;
   border-radius: 5px;
   padding: 0 11px;
-  font: 12px Arial;
+  font: 15px Arial;
   color: #344139;
   background: #fff;
   outline: 0;
@@ -98,7 +97,7 @@
 }
 
 .fields small {
-  font-size: 10px;
+  font-size: 13px;
   color: #ad4b3c;
   font-weight: 400;
 }
@@ -114,7 +113,7 @@
 }
 
 .cancel {
-  font-size: 12px;
+  font-size: 15px;
   color: #667269;
   text-decoration: none;
 }
@@ -125,7 +124,7 @@
   background: #2d4337;
   color: white;
   padding: 12px 15px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 650;
   cursor: pointer;
 }
@@ -141,7 +140,7 @@
 .error {
   margin-top: 15px;
   color: #a34739;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .cover-upload {
@@ -185,7 +184,7 @@
   color: #a94730;
 }
 .cover-preview small {
-  font-size: 6px;
+  font-size: 9px;
   line-height: 1.6;
   letter-spacing: 0.12em;
 }
@@ -198,7 +197,7 @@
   margin: 0;
   color: #242a25;
   font:
-    500 17px 'Shippori Mincho',
+    500 18px 'Shippori Mincho',
     Georgia,
     serif;
 }
@@ -206,19 +205,19 @@
 .cover-upload-copy small {
   margin: 0;
   color: #686c66;
-  font-size: 10px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .cover-upload-copy label {
   color: #8e402e;
-  font-size: 10px;
+  font-size: 13px;
   cursor: pointer;
 }
 .cover-upload-copy input[type='file'] {
   width: 100%;
   max-width: 360px;
   color: #565b55;
-  font-size: 10px;
+  font-size: 13px;
 }
 .cover-upload-copy input[type='file']::file-selector-button {
   margin-right: 9px;
@@ -228,7 +227,7 @@
   background: #fffdf7;
   color: #4a5049;
   font:
-    10px 'DM Sans',
+    13px 'DM Sans',
     Arial,
     sans-serif;
   cursor: pointer;
@@ -238,7 +237,7 @@
   border: 0;
   background: none;
   color: #8e402e;
-  font-size: 9px;
+  font-size: 12px;
   cursor: pointer;
 }
 .cover-upload-copy .cover-error {
@@ -277,30 +276,75 @@
   }
 }
 
-.author-fields {
+/* ---- Varios autores ---- */
+.autores-campo {
   display: grid;
-  gap: 12px;
-  min-width: 0;
+  gap: 8px;
+  position: relative;
 }
-.coauthor-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px;
+.autores-etiqueta {
+  font-size: 14px;
+  font-weight: 650;
+  color: #465149;
 }
-.author-fields input {
-  min-width: 0;
-  width: 100%;
-  box-sizing: border-box;
+.autores-elegidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+  align-items: center;
 }
-.author-action {
-  justify-self: start;
-  padding: 6px 8px;
-  color: #943e29;
-  font: inherit;
-  font-size: 0.9375rem;
+.autores-elegidos em {
+  font-size: 13px;
+  color: #8a8f86;
+}
+.autor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: #eef1ea;
+  border: 1px solid #d3dacd;
+  font-size: 14px;
+  color: #344139;
+}
+.autor-chip button {
+  border: 0;
   background: transparent;
-  border: 1px solid #cfc5b3;
   cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  color: #657960;
 }
-.author-action:hover { background: #eee8db; }
+.autores-buscador {
+  display: flex;
+  gap: 8px;
+}
+.autores-buscador input {
+  flex: 1;
+}
+.autores-buscador button,
+.autores-sugerencias button {
+  border: 1px solid #c9d1c4;
+  background: #fff;
+  border-radius: 5px;
+  padding: 0 12px;
+  cursor: pointer;
+  font: 14px Arial;
+  color: #344139;
+}
+.autores-sugerencias {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #dedfd8;
+  border-radius: 5px;
+  background: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.autores-sugerencias button {
+  height: 30px;
+}

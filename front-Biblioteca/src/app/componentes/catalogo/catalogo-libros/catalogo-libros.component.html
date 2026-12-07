@@ -15,7 +15,7 @@
   </div>
   <div class="stats" aria-label="Resumen del catálogo">
     <div>
-      <strong>{{ libros.length }}</strong><span>Títulos</span>
+      <strong>{{ titulos }}</strong><span>Títulos</span>
     </div>
     <div>
       <strong>{{ disponibles }}</strong><span>Ejemplares disponibles</span>
@@ -31,9 +31,9 @@
         <path d="m13 13 4 4" /></svg
       ><input
         aria-label="Buscar libros"
-        placeholder="Buscar por título, autor o categoría"
+        placeholder="Buscar por título, autor, categoría o ISBN"
         [value]="busqueda"
-        (input)="busqueda = $any($event.target).value; filtrar()"
+        (input)="buscar($any($event.target).value)"
     /></label>
     <select
       aria-label="Filtrar disponibilidad"
@@ -68,14 +68,17 @@
       </svg>
     </button>
   </div>
-  @if (mensaje) {
-    <p class="notice success" role="status" aria-live="polite">{{ mensaje }}</p>
+  @if (filtroOrigen) {
+    <p class="origin-filter" role="status">
+      Libros de <strong>{{ filtroOrigen }}</strong> ·
+      <a routerLink="/catalogo">Ver todo el catálogo</a>
+    </p>
   }
-  @if (autorFiltro || editorialFiltro) {
-    <p>Libros de {{ autorFiltro || editorialFiltro }} · <a routerLink="/catalogo">Ver todo el catálogo</a></p>
+  @if (mensaje) {
+    <p class="notice success">{{ mensaje }}</p>
   }
   @if (error) {
-    <p class="notice error" role="alert">{{ error }}</p>
+    <p class="notice error">{{ error }}</p>
   }
   @if (cargando) {
     <div class="empty loading-state" aria-live="polite">Consultando la colección…</div>
@@ -88,10 +91,10 @@
             [class.cover-alt]="$index % 3 === 1"
             [class.cover-dark]="$index % 3 === 2"
           >
-            @if (libro.portadaUrl) {
+            @if (urlPortada(libro); as portada) {
               <img
                 class="cover-image"
-                [src]="urlPortada(libro.portadaUrl)"
+                [src]="portada"
                 [alt]="'Portada de ' + libro.titulo"
               />
             } @else {
@@ -103,12 +106,12 @@
             <div class="book-meta">
               <span class="category">{{ libro.categoria?.nombre || 'General' }}</span><span
                 class="availability"
-                [class.unavailable]="libro.ejemplaresDisponibles < 1"
+                [class.unavailable]="!libro.disponible"
                 ><i></i>{{ libro.ejemplaresDisponibles }} / {{ libro.ejemplaresTotales }} disponibles</span
               >
             </div>
             <h2>{{ libro.titulo }}</h2>
-            <p class="author">{{ libro.autor }}{{ libro.coautores?.length ? ', ' + libro.coautores?.join(', ') : '' }}</p>
+            <p class="author">{{ libro.autoresTexto }}</p>
             <div class="book-detail">
               {{ libro.editorial || 'Editorial no registrada' }} <span>·</span>
               {{ libro.anioPublicacion || 's. f.' }}
@@ -119,13 +122,23 @@
                 ><button (click)="borrar(libro)">Eliminar</button>
               </div>
             } @else {
-            <button class="details-action" (click)="errorReserva = ''; seleccionado = libro">Ver ficha y reservar →</button>
+              <button class="details-action" (click)="abrir(libro)">
+                {{ libro.disponible ? 'Ver ficha y préstamo →' : 'Ver ficha y reservar →' }}
+              </button>
             }
           </div>
         </article>
       }
     </div>
-  } @else if (!libros.length) {
+    <app-paginador
+      [pagina]="pagina"
+      [totalPaginas]="totalPaginas"
+      [total]="total"
+      [tamano]="tamano"
+      etiqueta="libros"
+      (cambiar)="irAPagina($event)"
+    />
+  } @else if (!titulos) {
     <div class="empty empty-collection">
       <div class="empty-cover" aria-hidden="true">
         <span class="cover-mark">B<span>.</span></span
@@ -156,23 +169,48 @@
     <section class="detail-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'Ficha de ' + seleccionado.titulo" (click)="$event.stopPropagation()">
       <button class="detail-close" type="button" aria-label="Cerrar ficha" (click)="seleccionado = null">×</button>
       <div class="detail-cover">
-        @if (seleccionado.portadaUrl) { <img [src]="urlPortada(seleccionado.portadaUrl)" [alt]="'Portada de ' + seleccionado.titulo" /> }
+        @if (urlPortada(seleccionado); as portada) { <img [src]="portada" [alt]="'Portada de ' + seleccionado.titulo" /> }
         @else { <span>{{ iniciales(seleccionado.titulo) }}</span> }
       </div>
       <div class="detail-copy">
         <span class="category">{{ seleccionado.categoria?.nombre || 'General' }}</span>
-        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">{{ seleccionado.autor }}{{ seleccionado.coautores?.length ? ', ' + seleccionado.coautores?.join(', ') : '' }}</p>
-        <dl><div><dt>Editorial</dt><dd>{{ seleccionado.editorial || 'Sin registrar' }}</dd></div>
+        <h2>{{ seleccionado.titulo }}</h2><p class="detail-author">
+          @for (autor of seleccionado.autores; track autor.id; let ultimo = $last) {
+            <a
+              [routerLink]="['/catalogo']"
+              [queryParams]="{ autorId: autor.id, autor: autor.nombre }"
+              title="Ver todos los libros de {{ autor.nombre }}"
+              >{{ autor.nombre }}</a
+            >@if (!ultimo) {<span>, </span>}
+          } @empty {
+            {{ seleccionado.autoresTexto }}
+          }
+        </p>
+        <dl><div><dt>Editorial</dt><dd>
+          @if (seleccionado.editorial) {
+            <a [routerLink]="['/catalogo']" [queryParams]="{ editorial: seleccionado.editorial }"
+              title="Ver todos los libros de esta editorial">{{ seleccionado.editorial }}</a>
+          } @else {
+            Sin registrar
+          }
+        </dd></div>
           <div><dt>Año</dt><dd>{{ seleccionado.anioPublicacion || 'Sin registrar' }}</dd></div>
           <div><dt>ISBN</dt><dd>{{ seleccionado.isbn || 'Sin registrar' }}</dd></div>
           <div><dt>Disponibilidad</dt><dd>{{ seleccionado.ejemplaresDisponibles }} de {{ seleccionado.ejemplaresTotales }} ejemplares disponibles</dd></div>
         </dl>
-        @if (seleccionado.ejemplaresDisponibles > 0) {
-          <label class="due-date">Fecha deseada de préstamo<input type="date" [min]="fechaMasDias(0)" [max]="fechaMasDias(15)" [value]="fechaPrestamo" (input)="fechaPrestamo = $any($event.target).value" /></label>
-          <p class="due-date-result">Si el administrador la acepta, devolución prevista (15 días después): <strong>{{fechaEstimadaAutomatica}}</strong></p>
-          @if (errorReserva) { <p class="notice error" role="alert">{{ errorReserva }}</p> }
-          <button class="reserve" [disabled]="reservaSolicitando" (click)="solicitarReserva()">{{reservaSolicitando ? 'Enviando…' : 'Solicitar reserva →'}}</button>
-        } @else { <p class="unavailable-note">No hay ejemplares disponibles para solicitar una reserva.</p> }
+        @if (error) { <p class="notice error dialog-notice">{{ error }}</p> }
+        @if (seleccionado.disponible) {
+          <label class="due-date">Días de préstamo<input type="number" min="1" [max]="plazoMaximo" step="1" [value]="diasPrestamo" (input)="diasPrestamo = $any($event.target).valueAsNumber" /></label>
+          <p class="date-hint">
+            Retiro en mostrador: te apartamos un ejemplar@if (reglas) { y tienes {{ reglas.diasRecojo }} {{ reglas.diasRecojo === 1 ? 'día' : 'días' }} para recogerlo con tu DNI (si no, se libera)}.
+            Los días se cuentan desde que lo recoges (máximo {{ plazoMaximo }}); pasada la fecha de devolución se cobra una multa por día de retraso.
+          </p>
+          <button class="borrow" [disabled]="solicitando" (click)="solicitarPrestamo()">{{ solicitando ? 'Apartando…' : 'Solicitar préstamo →' }}</button>
+        } @else {
+          <p class="unavailable-note">No hay ejemplares disponibles en este momento.</p>
+          <p class="date-hint">Reserva el libro y te apartaremos el próximo ejemplar que se devuelva@if (reglas) { durante {{ reglas.diasRetencionReserva }} días}.</p>
+          <button class="reserve" [disabled]="solicitando" (click)="reservar()">{{ solicitando ? 'Reservando…' : 'Reservar y entrar en la lista de espera' }}</button>
+        }
       </div>
     </section>
   </div>

@@ -2,18 +2,35 @@
   <a routerLink="/login" class="back">← Volver al acceso</a>
   <section class="register-card">
     <h1>Solicita tu acceso</h1>
-    <p class="intro">Crea tu cuenta para formar parte de nuestra comunidad lectora.</p>
+    <p class="intro">
+      Crea tu cuenta para formar parte de nuestra comunidad lectora. Se permite una sola cuenta por
+      DNI. Si ya te registraste en el mostrador de la biblioteca, usa el mismo DNI y tu cuenta se
+      enlazará a tu ficha de lector.
+    </p>
     <form [formGroup]="form" (ngSubmit)="registrar()">
       <div class="row">
         <label
-          >Nombre<input formControlName="nombre" autocomplete="given-name" />
-          @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+          >Nombres<input formControlName="nombres" autocomplete="given-name" />
+          @if (form.controls.nombres.touched && form.controls.nombres.invalid) {
             <small>Este campo es obligatorio.</small>
           }</label
         ><label
-          >Apellido<input formControlName="apellido" autocomplete="family-name" />
-          @if (form.controls.apellido.touched && form.controls.apellido.invalid) {
+          >Apellidos<input formControlName="apellidos" autocomplete="family-name" />
+          @if (form.controls.apellidos.touched && form.controls.apellidos.invalid) {
             <small>Este campo es obligatorio.</small>
+          }
+        </label>
+      </div>
+      <div class="row">
+        <label
+          >DNI<input formControlName="dni" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="8 dígitos" />
+          @if (form.controls.dni.touched && form.controls.dni.invalid) {
+            <small>Ingresa tu DNI de 8 dígitos.</small>
+          }</label
+        ><label
+          >Teléfono (opcional)<input formControlName="telefono" inputmode="tel" maxlength="20" autocomplete="tel" />
+          @if (form.controls.telefono.touched && form.controls.telefono.invalid) {
+            <small>Solo números, espacios y + ( ) -.</small>
           }
         </label>
       </div>

@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../servicios/auth.service';
+import { mensajeError } from '../../../servicios/utilidades';
 
 @Component({
   selector: 'app-login',
@@ -17,11 +18,14 @@ export class LoginComponent {
   private readonly cdr = inject(ChangeDetectorRef);
   form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
-    clave: ['', [Validators.required, Validators.minLength(6)]],
+    // Solo obligatoria: la longitud mínima (8) se exige al crear o cambiar la contraseña, no al entrar.
+    // Si el login pidiera otra longitud, bloquearía en el navegador cuentas válidas o daría pistas sobre la regla.
+    clave: ['', [Validators.required]],
   });
   cargando = false;
   error = '';
   readonly registrado = this.route.snapshot.queryParamMap.get('registrado') === '1';
+  readonly expirado = this.route.snapshot.queryParamMap.get('expirado') === '1';
   entrar(): void {
     this.error = '';
     if (this.form.invalid) {
@@ -39,9 +43,9 @@ export class LoginComponent {
       error: (e) => {
         this.cargando = false;
         this.error =
-          e.status === 0
-            ? 'No se pudo conectar con la biblioteca.'
-            : 'Correo o contraseña incorrectos.';
+          e.status === 401
+            ? 'Correo o contraseña incorrectos.'
+            : mensajeError(e, 'No se pudo iniciar sesión. Inténtalo de nuevo.');
         this.cdr.markForCheck();
       },
     });

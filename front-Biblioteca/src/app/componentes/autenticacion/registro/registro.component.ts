@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../servicios/auth.service';
+import { mensajeError } from '../../../servicios/utilidades';
 @Component({
   selector: 'app-registro',
   imports: [ReactiveFormsModule, RouterLink],
@@ -16,8 +17,10 @@ export class RegistroComponent {
   cargando = false;
   error = '';
   form = this.fb.nonNullable.group({
-    nombre: ['', [Validators.required, Validators.maxLength(80)]],
-    apellido: ['', [Validators.required, Validators.maxLength(80)]],
+    nombres: ['', [Validators.required, Validators.maxLength(80)]],
+    apellidos: ['', [Validators.required, Validators.maxLength(80)]],
+    dni: ['', [Validators.required, Validators.pattern(/^\d{8}$/)]],
+    telefono: ['', [Validators.pattern(/^[0-9 +()-]{6,20}$/)]],
     email: ['', [Validators.required, Validators.email]],
     clave: ['', [Validators.required, Validators.minLength(8)]],
   });
@@ -27,14 +30,13 @@ export class RegistroComponent {
       return;
     }
     this.cargando = true;
-    this.auth.registro(this.form.getRawValue()).subscribe({
+    const v = this.form.getRawValue();
+    this.auth.registro({ ...v, telefono: v.telefono.trim() || undefined }).subscribe({
       next: () => void this.router.navigate(['/login'], { queryParams: { registrado: '1' } }),
       error: (e) => {
         this.cargando = false;
         this.error =
-          e.status === 409
-            ? 'El correo o código ya está registrado.'
-            : 'No se pudo crear la cuenta. Revisa los datos e inténtalo otra vez.';
+          mensajeError(e, 'No se pudo crear la cuenta. Revisa los datos e inténtalo otra vez.');
         this.cdr.markForCheck();
       },
     });

@@ -1,0 +1,7 @@
+# Lo que no debe entrar en la imagen de Docker
+target/
+uploads/
+.idea/
+.mvn/wrapper/maven-wrapper.jar
+*.iml
+.env

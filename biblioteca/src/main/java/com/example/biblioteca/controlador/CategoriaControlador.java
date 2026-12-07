@@ -1,5 +1,6 @@
 package com.example.biblioteca.controlador;
 
+import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.modelo.Categoria;
 import com.example.biblioteca.servicio.CategoriaServicio;
 import jakarta.validation.Valid;
@@ -14,6 +15,13 @@ public class CategoriaControlador {
 
     @GetMapping
     public List<Categoria> listar() { return servicio.listar(); }
+    /** Listado paginado con búsqueda por nombre. GET /categorias (sin paginar) se mantiene para los selectores. */
+    @GetMapping("/pagina")
+    public Pagina<Categoria> pagina(@RequestParam(defaultValue = "") String q,
+                                    @RequestParam(defaultValue = "0") int pagina,
+                                    @RequestParam(defaultValue = "10") int tamano) {
+        return servicio.buscar(q, pagina, tamano);
+    }
     @GetMapping("/{id}")
     public Categoria obtener(@PathVariable Long id) { return servicio.obtener(id); }
     @PostMapping

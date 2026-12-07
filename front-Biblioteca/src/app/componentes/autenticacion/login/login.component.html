@@ -15,6 +15,9 @@
       @if (registrado) {
         <div class="registered">Tu cuenta se creó correctamente. Ya puedes iniciar sesión.</div>
       }
+      @if (expirado) {
+        <div class="registered">Tu sesión expiró. Vuelve a iniciar sesión para continuar.</div>
+      }
       <form [formGroup]="form" (ngSubmit)="entrar()">
         <label for="email">Correo electrónico</label
         ><input
@@ -36,7 +39,7 @@
           autocomplete="current-password"
         />
         @if (form.controls.clave.touched && form.controls.clave.invalid) {
-          <small class="field-error">Ingresa al menos 6 caracteres.</small>
+          <small class="field-error">Ingresa tu contraseña.</small>
         }
         @if (error) {
           <div class="alert">{{ error }}</div>

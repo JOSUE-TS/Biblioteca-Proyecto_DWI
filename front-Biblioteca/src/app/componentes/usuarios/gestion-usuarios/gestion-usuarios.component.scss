@@ -1,0 +1,333 @@
+:host {
+  display: block;
+}
+.user-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 44px clamp(28px, 4vw, 58px) 70px;
+}
+.user-back {
+  color: #8e402e;
+  text-decoration: none;
+  font-size: 14px;
+}
+.user-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.user-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  margin: 30px 0 28px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #bdb5a5;
+}
+.user-heading h1 {
+  margin: 0 0 8px;
+  font:
+    500 clamp(38px, 4vw, 54px)/1.05 'Shippori Mincho',
+    Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  color: #242a25;
+}
+.user-heading p {
+  max-width: 65ch;
+  margin: 0;
+  color: #686c66;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.user-count {
+  padding-bottom: 4px;
+  color: #686c66;
+  font-size: 13px;
+}
+.user-layout {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.72fr) minmax(0, 1.4fr);
+  gap: 34px;
+  align-items: start;
+}
+.user-form {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  background: #fbf9f2;
+  border: 1px solid #d8d1c3;
+}
+.user-form h2,
+.user-list-head h2 {
+  margin: 0;
+  color: #242a25;
+  font:
+    500 23px 'Shippori Mincho',
+    Georgia,
+    serif;
+}
+.user-form label {
+  display: grid;
+  gap: 8px;
+  color: #383e38;
+  font-size: 14px;
+  font-weight: 500;
+}
+.user-form input,
+.user-form textarea {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #cfc7b7;
+  border-radius: 0;
+  background: #fffdf7;
+  color: #242a25;
+  font:
+    15px 'DM Sans',
+    Arial,
+    sans-serif;
+  resize: vertical;
+}
+.user-form input:focus,
+.user-form textarea:focus {
+  border-color: #a94730;
+  outline: 2px solid #a9473033;
+  outline-offset: 1px;
+}
+.user-form small {
+  color: #9b4234;
+  font-size: 13px;
+  font-weight: 400;
+}
+.user-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+.user-save,
+.user-cancel {
+  min-height: 39px;
+  padding: 0 14px;
+  border: 1px solid #a94730;
+  border-radius: 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.user-save {
+  background: #a94730;
+  color: #fff;
+}
+.user-save:hover {
+  background: #843925;
+}
+.user-save:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.user-cancel {
+  background: transparent;
+  color: #555b53;
+  border-color: #cfc7b7;
+}
+.user-list {
+  min-width: 0;
+}
+.user-list-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid #bdb5a5;
+}
+.user-list-head span {
+  color: #71746c;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+}
+.user-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 17px 0;
+  border-bottom: 1px solid #ded8ca;
+}
+.user-row h3 {
+  margin: 0 0 5px;
+  color: #292f29;
+  font:
+    500 18px 'Shippori Mincho',
+    Georgia,
+    serif;
+}
+.user-row p {
+  margin: 0;
+  color: #686c66;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.user-row-actions {
+  display: flex;
+  gap: 12px;
+  flex: none;
+}
+.user-row-actions button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #8e402e;
+  font-size: 12px;
+  cursor: pointer;
+}
+.user-row-actions button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.user-empty {
+  padding: 24px 0;
+  color: #686c66;
+  font-size: 14px;
+}
+.user-message {
+  margin: 0 0 15px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.user-message.success {
+  background: #e8eee3;
+  color: #38543d;
+}
+.user-message.error {
+  background: #f6e7e2;
+  color: #873d2c;
+}
+@media (max-width: 760px) {
+  .user-page {
+    padding: 30px 17px 48px;
+  }
+  .user-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    margin: 25px 0 22px;
+  }
+  .user-heading h1 {
+    font-size: 39px;
+  }
+  .user-layout {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .user-form {
+    padding: 20px;
+  }
+  .user-list-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .user-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .user-row-actions {
+    align-self: flex-end;
+  }
+}
+.user-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.user-form select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #cfc7b7;
+  border-radius: 0;
+  background: #fffdf7;
+  color: #242a25;
+  font:
+    15px 'DM Sans',
+    Arial,
+    sans-serif;
+}
+.user-filter {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+.user-filter input,
+.user-filter select {
+  flex: 1;
+  padding: 9px 11px;
+  border: 1px solid #cfc7b7;
+  background: #fffdf7;
+  font:
+    15px 'DM Sans',
+    Arial,
+    sans-serif;
+}
+.user-filter select {
+  flex: 0 0 150px;
+}
+.user-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+}
+.user-role {
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #4d6848;
+  border: 1px solid #b9c9b3;
+}
+.user-role.admin {
+  color: #a94730;
+  border-color: #e0bfb4;
+}
+.user-code {
+  color: #71746c;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+@media (max-width: 760px) {
+  .user-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.hint-self{color:#686c66 !important;font-weight:400}
+.user-code-field {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  color: #383e38;
+  font-size: 14px;
+  font-weight: 500;
+}
+.user-code-field strong,
+.user-code-field em {
+  display: flex;
+  align-items: center;
+  min-height: 43px;
+  padding: 0 11px;
+  border: 1px dashed #cfc7b7;
+  background: #f4f1e8;
+  font: 500 14px 'DM Sans', Arial, sans-serif;
+  letter-spacing: 0.04em;
+  color: #242a25;
+}
+.user-code-field em {
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #686c66;
+}
+.missing-dni {
+  color: #9b4234 !important;
+}

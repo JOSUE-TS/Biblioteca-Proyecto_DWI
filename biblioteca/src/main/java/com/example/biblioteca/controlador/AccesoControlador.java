@@ -1,12 +1,12 @@
 package com.example.biblioteca.controlador;
 
+import com.example.biblioteca.dto.DatosRegistro;
 import com.example.biblioteca.modelo.Usuario;
 import com.example.biblioteca.repositorio.UsuarioRepositorio;
 import com.example.biblioteca.seguridad.JwtServicio;
 import com.example.biblioteca.servicio.UsuarioServicio;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Email;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -36,8 +36,6 @@ public class AccesoControlador {
     }
 
     public record DatosAcceso(@NotBlank String email, @NotBlank String clave) { }
-    public record DatosRegistro(@NotBlank String nombre, @NotBlank String apellido,
-                                @Email @NotBlank String email, @NotBlank String clave) { }
 
     @PostMapping("/login")
     public Map<String, String> ingresar(@Valid @RequestBody DatosAcceso datos) {
@@ -60,14 +58,12 @@ public class AccesoControlador {
         );
     }
 
+    /**
+     * Registro web de un lector. Si ya fue registrado en mostrador con ese DNI (y aún no tiene
+     * cuenta), la cuenta se enlaza a ese lector.
+     */
     @PostMapping("/registro")
     public Usuario registrar(@Valid @RequestBody DatosRegistro datos) {
-        Usuario lector = new Usuario();
-        lector.setNombre(datos.nombre());
-        lector.setApellido(datos.apellido());
-        lector.setEmail(datos.email());
-        lector.setClave(datos.clave());
-        lector.setRol(Usuario.Rol.LECTOR);
-        return servicio.crear(lector);
+        return servicio.registrar(datos);
     }
 }
