@@ -4,10 +4,11 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
 import { Autor } from '../../../modelos/modelos';
 import { mensajeError } from '../../../servicios/utilidades';
+import { PaginadorComponent } from '../../compartidos/paginador.component';
 
 @Component({
   selector: 'app-gestion-autores',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, PaginadorComponent],
   templateUrl: './gestion-autores.component.html',
   styleUrl: '../../categorias/gestion-categorias/gestion-categorias.component.scss',
 })
@@ -15,8 +16,13 @@ export class GestionAutoresComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   private readonly cdr = inject(ChangeDetectorRef);
+  /** Autores de la página actual (búsqueda y paginación en el servidor). */
   autores: Autor[] = [];
   busqueda = '';
+  pagina = 0;
+  readonly tamano = 10;
+  total = 0;
+  totalPaginas = 0;
   private temporizador?: ReturnType<typeof setTimeout>;
   editando?: number;
   cargando = true;
@@ -37,9 +43,12 @@ export class GestionAutoresComponent implements OnInit, OnDestroy {
 
   cargar(): void {
     this.cargando = true;
-    this.api.autores(this.busqueda).subscribe({
-      next: (autores) => {
-        this.autores = autores;
+    this.api.autoresPagina({ q: this.busqueda, pagina: this.pagina, tamano: this.tamano }).subscribe({
+      next: (p) => {
+        this.autores = p.contenido;
+        this.total = p.total;
+        this.totalPaginas = p.totalPaginas;
+        this.pagina = p.pagina;
         this.cargando = false;
         this.cdr.markForCheck();
       },
@@ -54,7 +63,15 @@ export class GestionAutoresComponent implements OnInit, OnDestroy {
   buscar(texto: string): void {
     this.busqueda = texto;
     clearTimeout(this.temporizador);
-    this.temporizador = setTimeout(() => this.cargar(), 300);
+    this.temporizador = setTimeout(() => {
+      this.pagina = 0;
+      this.cargar();
+    }, 300);
+  }
+
+  irAPagina(p: number): void {
+    this.pagina = p;
+    this.cargar();
   }
 
   editar(autor: Autor): void {
@@ -103,6 +120,7 @@ export class GestionAutoresComponent implements OnInit, OnDestroy {
       next: () => {
         this.mensaje = 'Autor eliminado.';
         if (this.editando === autor.id) this.cancelarEdicion();
+        if (this.autores.length === 1 && this.pagina > 0) this.pagina--;
         this.cargar();
       },
       error: (e) => {

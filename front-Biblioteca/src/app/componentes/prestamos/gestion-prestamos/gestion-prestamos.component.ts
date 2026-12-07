@@ -9,7 +9,16 @@ import {
   soles,
   textoVence,
 } from '../../../servicios/utilidades';
-import { Lector, Libro, PorEntregar, Prestamo, Reglas, Reporte, Reserva } from '../../../modelos/modelos';
+import {
+  FiltroReserva,
+  Lector,
+  Libro,
+  PorEntregar,
+  Prestamo,
+  Reglas,
+  Reporte,
+  Reserva,
+} from '../../../modelos/modelos';
 import { PaginadorComponent } from '../../compartidos/paginador.component';
 
 type FiltroEstado =
@@ -48,7 +57,23 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
 
   vista: 'prestamos' | 'por-entregar' | 'reservas' = 'prestamos';
   prestamos: Prestamo[] = [];
+  /** Reservas de la página actual (búsqueda, filtro y paginación en el servidor). */
   reservas: Reserva[] = [];
+  readonly filtrosReserva: { valor: FiltroReserva; texto: string }[] = [
+    { valor: 'ACTIVAS', texto: 'Activas' },
+    { valor: 'PENDIENTE', texto: 'En cola' },
+    { valor: 'DISPONIBLE', texto: 'Apartadas' },
+    { valor: 'COMPLETADA', texto: 'Entregadas' },
+    { valor: 'CANCELADA', texto: 'Canceladas' },
+    { valor: 'EXPIRADA', texto: 'Expiradas' },
+    { valor: 'TODAS', texto: 'Todas' },
+  ];
+  busquedaReservas = '';
+  estadoReservas: FiltroReserva = 'ACTIVAS';
+  paginaReservas = 0;
+  totalReservas = 0;
+  totalPaginasReservas = 0;
+  private temporizadorReservas?: ReturnType<typeof setTimeout>;
   libros: Libro[] = [];
   indicadores: Reporte['indicadores'] | null = null;
   reglas: Reglas | null = null;
@@ -125,6 +150,7 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.temporizador);
+    clearTimeout(this.temporizadorReservas);
   }
 
   // ---- Carga de datos ----
@@ -160,9 +186,18 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
 
   cargarReservas(): void {
     this.cargandoReservas = true;
-    this.api.reservas().subscribe({
-      next: (r) => {
-        this.reservas = r;
+    const filtro = {
+      q: this.busquedaReservas,
+      estado: this.estadoReservas,
+      pagina: this.paginaReservas,
+      tamano: this.tamano,
+    };
+    this.api.reservasPagina(filtro).subscribe({
+      next: (p) => {
+        this.reservas = p.contenido;
+        this.totalReservas = p.total;
+        this.totalPaginasReservas = p.totalPaginas;
+        this.paginaReservas = p.pagina;
         this.cargandoReservas = false;
         this.cdr.markForCheck();
       },
@@ -171,6 +206,42 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
         this.mostrarError(e, 'No se pudieron cargar las reservas.');
       },
     });
+  }
+
+  buscarReservas(texto: string): void {
+    this.busquedaReservas = texto;
+    clearTimeout(this.temporizadorReservas);
+    this.temporizadorReservas = setTimeout(() => {
+      this.paginaReservas = 0;
+      this.cargarReservas();
+    }, 300);
+  }
+
+  filtrarReservas(estado: FiltroReserva): void {
+    if (this.estadoReservas === estado) return;
+    this.estadoReservas = estado;
+    this.paginaReservas = 0;
+    this.cargarReservas();
+  }
+
+  irAPaginaReservas(p: number): void {
+    this.paginaReservas = p;
+    this.cargarReservas();
+  }
+
+  etiquetaReserva(r: Reserva): string {
+    switch (r.estado) {
+      case 'DISPONIBLE':
+        return `Ejemplar apartado hasta ${formatoFecha(r.fechaLimite)}`;
+      case 'PENDIENTE':
+        return `En cola · puesto ${r.posicion ?? '-'}`;
+      case 'COMPLETADA':
+        return 'Entregada';
+      case 'EXPIRADA':
+        return 'Expirada';
+      default:
+        return 'Cancelada';
+    }
   }
 
   /** Solicitudes web por recoger y reservas apartadas; con DNI, solo las de ese lector. */
@@ -480,6 +551,8 @@ export class GestionPrestamosComponent implements OnInit, OnDestroy {
     this.api.cancelarReserva(r.id).subscribe({
       next: () => {
         this.ok = 'Reserva cancelada.';
+        // Con el filtro de activas, la reserva cancelada sale de la página.
+        if (this.reservas.length === 1 && this.paginaReservas > 0) this.paginaReservas--;
         this.recargarTodo();
       },
       error: (e) => this.mostrarError(e, 'No se pudo cancelar la reserva.'),

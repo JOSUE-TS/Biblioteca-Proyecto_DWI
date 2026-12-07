@@ -1,5 +1,6 @@
 package com.example.biblioteca.servicio;
 
+import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.modelo.Lector;
 import com.example.biblioteca.modelo.Libro;
 import com.example.biblioteca.modelo.Prestamo;
@@ -10,8 +11,13 @@ import com.example.biblioteca.repositorio.PrestamoRepositorio;
 import com.example.biblioteca.repositorio.ReservaRepositorio;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -51,6 +57,33 @@ public class ReservaServicio {
     public List<Reserva> listarActivas() {
         expirarVencidas();
         return conPosicion(reservas.findByEstadoInOrderByFechaReservaAsc(Reserva.ACTIVAS));
+    }
+
+    /**
+     * Listado paginado del administrador: búsqueda por libro, lector o DNI y filtro de estado:
+     * ACTIVAS (en cola o apartadas, por defecto), TODAS o un estado concreto (PENDIENTE, DISPONIBLE,
+     * COMPLETADA, CANCELADA, EXPIRADA). Ordenadas de la más antigua a la más nueva, como la cola.
+     */
+    @Transactional
+    public Pagina<Reserva> buscar(String texto, String estado, int pagina, int tamano) {
+        expirarVencidas();
+        Set<Reserva.Estado> estados = estadosDe(estado);
+        var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano),
+                Sort.by("fechaReserva", "id"));
+        Pagina<Reserva> resultado = Pagina.de(reservas.buscar(Pagina.patron(texto), estados, orden));
+        conPosicion(resultado.contenido());
+        return resultado;
+    }
+
+    /** Traduce el filtro de estado; un valor desconocido equivale a ACTIVAS. */
+    static Set<Reserva.Estado> estadosDe(String estado) {
+        String filtro = estado == null ? "" : estado.trim().toUpperCase(Locale.ROOT);
+        if (filtro.equals("TODAS")) return EnumSet.allOf(Reserva.Estado.class);
+        try {
+            return EnumSet.of(Reserva.Estado.valueOf(filtro));
+        } catch (IllegalArgumentException ignorado) {
+            return Reserva.ACTIVAS;
+        }
     }
 
     @Transactional

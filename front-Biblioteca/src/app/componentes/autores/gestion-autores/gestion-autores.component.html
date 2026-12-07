@@ -5,7 +5,7 @@
       <h1>Autores</h1>
       <p>Un libro puede tener varios autores. Un autor solo se elimina si no figura en ningún libro.</p>
     </div>
-    <span class="category-count">{{ autores.length }} {{ autores.length === 1 ? 'autor' : 'autores' }}</span>
+    <span class="category-count">{{ total }} {{ total === 1 ? 'autor' : 'autores' }}</span>
   </header>
 
   @if (mensaje) {
@@ -73,6 +73,14 @@
             </div>
           </article>
         }
+        <app-paginador
+          [pagina]="pagina"
+          [totalPaginas]="totalPaginas"
+          [total]="total"
+          [tamano]="tamano"
+          etiqueta="autores"
+          (cambiar)="irAPagina($event)"
+        />
       } @else if (busqueda) {
         <p class="category-empty">Ningún autor coincide con la búsqueda.</p>
       } @else {

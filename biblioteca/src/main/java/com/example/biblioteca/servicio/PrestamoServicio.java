@@ -10,6 +10,7 @@ import com.example.biblioteca.repositorio.LibroRepositorio;
 import com.example.biblioteca.repositorio.PrestamoRepositorio;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -58,6 +59,19 @@ public class PrestamoServicio {
     public List<Prestamo> listarPorLector(Long lectorId) {
         expirarSolicitudes();
         return prestamos.buscarPorLector(lectorId);
+    }
+
+    /** Préstamos que ya terminaron (historial del lector). */
+    static final Set<Prestamo.Etapa> TERMINADOS =
+            EnumSet.of(Prestamo.Etapa.DEVUELTO, Prestamo.Etapa.CANCELADO, Prestamo.Etapa.EXPIRADO);
+
+    /** Historial paginado del lector (devueltos, cancelados y expirados), del más reciente al más antiguo. */
+    @Transactional
+    public Pagina<Prestamo> historialDeLector(Long lectorId, String texto, int pagina, int tamano) {
+        expirarSolicitudes();
+        var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano),
+                Sort.by(Sort.Direction.DESC, "id"));
+        return Pagina.de(prestamos.historialDeLector(lectorId, TERMINADOS, Pagina.patron(texto), orden));
     }
 
     /**

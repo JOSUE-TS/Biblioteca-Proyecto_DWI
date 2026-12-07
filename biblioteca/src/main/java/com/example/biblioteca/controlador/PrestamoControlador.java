@@ -52,6 +52,15 @@ public class PrestamoControlador {
         return servicio.listarPorLector(usuarios.lectorIdDe(principal.getName()));
     }
 
+    /** Historial paginado del lector (devueltos, cancelados y expirados), con búsqueda por título. */
+    @GetMapping("/mios/historial")
+    public Pagina<Prestamo> miHistorial(@RequestParam(defaultValue = "") String q,
+                                        @RequestParam(defaultValue = "0") int pagina,
+                                        @RequestParam(defaultValue = "10") int tamano,
+                                        Principal principal) {
+        return servicio.historialDeLector(usuarios.lectorIdDe(principal.getName()), q, pagina, tamano);
+    }
+
     /** El lector pide el libro: queda POR_RECOGER y tiene unos días para retirarlo en mostrador. */
     @PostMapping("/solicitar")
     public Prestamo solicitar(@Valid @RequestBody SolicitudPrestamo dato, Principal principal) {

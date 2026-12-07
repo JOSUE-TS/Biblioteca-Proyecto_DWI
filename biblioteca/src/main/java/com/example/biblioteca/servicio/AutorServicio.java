@@ -1,5 +1,6 @@
 package com.example.biblioteca.servicio;
 
+import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.modelo.Autor;
 import com.example.biblioteca.repositorio.AutorRepositorio;
 import com.example.biblioteca.repositorio.LibroRepositorio;
@@ -9,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,12 +35,26 @@ public class AutorServicio {
     public List<Autor> listar(String texto) {
         String q = texto == null || texto.isBlank() ? "" : "%" + texto.trim().toLowerCase(Locale.ROOT) + "%";
         List<Autor> lista = autores.buscar(q);
+        conCantidades(lista, autores.librosPorAutor());
+        return lista;
+    }
+
+    /** Listado paginado por nombre, con la cantidad de libros de los autores de la página. */
+    @Transactional(readOnly = true)
+    public Pagina<Autor> buscar(String texto, int pagina, int tamano) {
+        var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano), Sort.by("nombre", "id"));
+        Pagina<Autor> resultado = Pagina.de(autores.buscarPagina(Pagina.patron(texto), orden));
+        List<Long> ids = resultado.contenido().stream().map(Autor::getId).toList();
+        conCantidades(resultado.contenido(), ids.isEmpty() ? List.of() : autores.librosPorAutor(ids));
+        return resultado;
+    }
+
+    private static void conCantidades(List<Autor> lista, List<Object[]> filas) {
         Map<Long, Long> cantidades = new LinkedHashMap<>();
-        for (Object[] fila : autores.librosPorAutor()) {
+        for (Object[] fila : filas) {
             cantidades.put(((Number) fila[0]).longValue(), ((Number) fila[1]).longValue());
         }
         lista.forEach(a -> a.setCantidadLibros(cantidades.getOrDefault(a.getId(), 0L)));
-        return lista;
     }
 
     public Autor obtener(Long id) {

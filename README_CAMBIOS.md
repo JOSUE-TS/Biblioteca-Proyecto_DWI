@@ -95,12 +95,21 @@ $env:ADMIN_CLAVE = "OtraClaveSegura2026"
 
 | Endpoint | Parámetros |
 |---|---|
-| `GET /prestamos/pagina` | `q`, `estado` (TODOS, ACTIVOS, POR_VENCER, VENCIDOS, DEVUELTOS, MULTAS), `pagina`, `tamano` (máx. 50) |
+| `GET /prestamos/pagina` | `q`, `estado` (TODOS, POR_RECOGER, ACTIVOS, POR_VENCER, VENCIDOS, DEVUELTOS, ANULADOS, MULTAS), `pagina`, `tamano` (máx. 50) |
 | `GET /libros/pagina` | `q`, `categoriaId`, `estado` (todos, disponibles, prestados), `pagina`, `tamano` (máx. 50) |
 | `GET /usuarios/pagina` | `q`, `pagina`, `tamano` (máx. 50) |
+| `GET /lectores/pagina` | `q`, `estado`, `pagina`, `tamano` (máx. 50) |
+| `GET /categorias/pagina` | `q` (nombre), `pagina`, `tamano` (máx. 50) |
+| `GET /autores/pagina` | `q` (nombre), `pagina`, `tamano` (máx. 50) |
+| `GET /reservas/pagina` | `q` (libro, lector o DNI), `estado` (ACTIVAS, TODAS, PENDIENTE, DISPONIBLE, COMPLETADA, CANCELADA, EXPIRADA), `pagina`, `tamano` (máx. 50) |
+| `GET /prestamos/mios/historial` | `q` (título), `pagina`, `tamano` (máx. 50). Historial del lector: devueltos, cancelados y expirados |
+| `GET /reportes/vencidos` | `q` (libro, lector o DNI), `pagina`, `tamano` (máx. 50) |
+| `GET /reportes/deudores` | `q` (libro, lector o DNI), `pagina`, `tamano` (máx. 50) |
 | `GET /libros/resumen` | Totales del catálogo |
 
-Los endpoints anteriores (`GET /libros`, `/prestamos`, `/usuarios`) siguen funcionando.
+Los endpoints sin paginar (`GET /libros`, `/prestamos`, `/usuarios`, `/categorias`, `/autores`, `/reservas`) siguen funcionando; `/categorias` y `/autores` se usan en los selectores del formulario de libro.
+
+En Angular todas las tablas usan el componente compartido `app-paginador` (10 filas por página, búsqueda con espera de 300 ms).
 
 ## 8. Endpoints nuevos
 

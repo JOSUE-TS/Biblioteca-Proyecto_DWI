@@ -1,13 +1,24 @@
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { ApiService } from '../../servicios/api.service';
-import { mensajeError, soles } from '../../servicios/utilidades';
-import { Reporte } from '../../modelos/modelos';
+import { formatoFecha, mensajeError, soles } from '../../servicios/utilidades';
+import { LectorDeudor, Pagina, PrestamoVencido, Reporte } from '../../modelos/modelos';
+import { PaginadorComponent } from '../compartidos/paginador.component';
+
+/** Estado de una tabla paginada del reporte. */
+interface TablaPaginada<T> {
+  q: string;
+  pagina: Pagina<T> | null;
+  cargando: boolean;
+  temporizador?: ReturnType<typeof setTimeout>;
+  pedir: (q: string, pagina: number) => void;
+}
 
 /** Panel de estadísticas de la biblioteca (solo administrador). */
 @Component({
   selector: 'app-reportes',
-  imports: [RouterLink],
+  imports: [RouterLink, PaginadorComponent],
   template: `
     <section class="loans-page reports">
       <div class="heading">
@@ -53,11 +64,13 @@ import { Reporte } from '../../modelos/modelos';
 
           <section class="report-card">
             <h2>Lectores con multas pendientes</h2>
-            @if (r.deudores.length) {
+            <input class="table-search" type="search" placeholder="Buscar por lector, código, DNI o libro"
+              aria-label="Buscar lectores con multas" [value]="deudores.q" (input)="buscar(deudores, $any($event.target).value)" />
+            @if (deudores.pagina?.contenido?.length) {
               <table>
                 <thead><tr><th>LECTOR</th><th>PRÉSTAMOS</th><th>DEUDA</th></tr></thead>
                 <tbody>
-                  @for (d of r.deudores; track d.id) {
+                  @for (d of deudores.pagina?.contenido; track d.id) {
                     <tr>
                       <td><strong>{{ d.nombre }} {{ d.apellido }}</strong><small>{{ d.codigo }} · {{ d.email }}</small></td>
                       <td>{{ d.prestamosConMulta }}</td>
@@ -66,7 +79,13 @@ import { Reporte } from '../../modelos/modelos';
                   }
                 </tbody>
               </table>
+              <app-paginador [pagina]="deudores.pagina!.pagina" [totalPaginas]="deudores.pagina!.totalPaginas"
+                [total]="deudores.pagina!.total" [tamano]="tamano" etiqueta="lectores" (cambiar)="irA(deudores, $event)" />
               <a class="more" routerLink="/prestamos">Cobrar multas en Préstamos →</a>
+            } @else if (deudores.cargando) {
+              <p class="empty">Cargando…</p>
+            } @else if (deudores.q) {
+              <p class="empty">Ningún lector con multas coincide con la búsqueda.</p>
             } @else {
               <p class="empty">Ningún lector tiene multas pendientes.</p>
             }
@@ -75,16 +94,18 @@ import { Reporte } from '../../modelos/modelos';
 
         <section class="report-card wide">
           <h2>Préstamos vencidos</h2>
-          @if (r.vencidos.length) {
+          <input class="table-search" type="search" placeholder="Buscar por libro, lector, código o DNI"
+            aria-label="Buscar préstamos vencidos" [value]="vencidos.q" (input)="buscar(vencidos, $any($event.target).value)" />
+          @if (vencidos.pagina?.contenido?.length) {
             <div class="table-scroll">
               <table>
                 <thead><tr><th>LIBRO</th><th>LECTOR</th><th>DEBÍA DEVOLVERSE</th><th>RETRASO</th><th>MULTA ACUMULADA</th></tr></thead>
                 <tbody>
-                  @for (v of r.vencidos; track v.prestamoId) {
+                  @for (v of vencidos.pagina?.contenido; track v.prestamoId) {
                     <tr>
                       <td><strong>{{ v.libro }}</strong></td>
                       <td><strong>{{ v.lector }}</strong><small>{{ v.codigo }} · {{ v.email }}</small></td>
-                      <td>{{ v.fechaEstimada }}</td>
+                      <td>{{ formatoFecha(v.fechaEstimada) }}</td>
                       <td><span class="status overdue">{{ v.diasRetraso }} día(s)</span></td>
                       <td class="money">{{ soles(v.multaEstimada) }}</td>
                     </tr>
@@ -92,6 +113,12 @@ import { Reporte } from '../../modelos/modelos';
                 </tbody>
               </table>
             </div>
+            <app-paginador [pagina]="vencidos.pagina!.pagina" [totalPaginas]="vencidos.pagina!.totalPaginas"
+              [total]="vencidos.pagina!.total" [tamano]="tamano" etiqueta="préstamos vencidos" (cambiar)="irA(vencidos, $event)" />
+          } @else if (vencidos.cargando) {
+            <p class="empty">Cargando…</p>
+          } @else if (vencidos.q) {
+            <p class="empty">Ningún préstamo vencido coincide con la búsqueda.</p>
           } @else {
             <p class="empty">No hay préstamos vencidos. ¡Todo al día!</p>
           }
@@ -131,16 +158,26 @@ import { Reporte } from '../../modelos/modelos';
     .money{font-weight:600;color:#8e2f1d;white-space:nowrap}
     .table-scroll{overflow-x:auto}
     .empty{color:#686c66;font-size:12px;margin:0}
+    .table-search{width:100%;margin:0 0 12px;padding:8px 10px;border:1px solid #d8d1c3;background:#fffdf7;font-size:12px}
     .more{display:inline-block;margin-top:12px;color:#a33620;font-size:11px;font-weight:600;text-decoration:none}
     .loading{padding:30px;text-align:center;color:#686c66}
     @media(max-width:900px){.report-grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
   `],
 })
-export class ReportesComponent implements OnInit {
+export class ReportesComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly soles = soles;
+  readonly formatoFecha = formatoFecha;
+  readonly tamano = 10;
   reporte: Reporte | null = null;
+  /** Tablas paginadas en el servidor; los indicadores y el ranking vienen de GET /reportes. */
+  readonly vencidos: TablaPaginada<PrestamoVencido> = this.tabla((q, pagina) =>
+    this.api.reporteVencidos({ q, pagina, tamano: this.tamano }),
+  );
+  readonly deudores: TablaPaginada<LectorDeudor> = this.tabla((q, pagina) =>
+    this.api.reporteDeudores({ q, pagina, tamano: this.tamano }),
+  );
   cargando = true;
   error = '';
 
@@ -148,9 +185,16 @@ export class ReportesComponent implements OnInit {
     this.cargar();
   }
 
+  ngOnDestroy(): void {
+    clearTimeout(this.vencidos.temporizador);
+    clearTimeout(this.deudores.temporizador);
+  }
+
   cargar(): void {
     this.cargando = true;
     this.error = '';
+    this.vencidos.pedir(this.vencidos.q, this.vencidos.pagina?.pagina ?? 0);
+    this.deudores.pedir(this.deudores.q, this.deudores.pagina?.pagina ?? 0);
     this.api.reporte().subscribe({
       next: (r) => {
         this.reporte = r;
@@ -163,6 +207,42 @@ export class ReportesComponent implements OnInit {
         this.cdr.markForCheck();
       },
     });
+  }
+
+  buscar<T>(tabla: TablaPaginada<T>, texto: string): void {
+    tabla.q = texto;
+    clearTimeout(tabla.temporizador);
+    tabla.temporizador = setTimeout(() => tabla.pedir(texto, 0), 300);
+  }
+
+  irA<T>(tabla: TablaPaginada<T>, pagina: number): void {
+    tabla.pedir(tabla.q, pagina);
+  }
+
+  private tabla<T>(
+    consulta: (q: string, pagina: number) => Observable<Pagina<T>>,
+  ): TablaPaginada<T> {
+    const tabla: TablaPaginada<T> = {
+      q: '',
+      pagina: null,
+      cargando: false,
+      pedir: (q, pagina) => {
+        tabla.cargando = true;
+        consulta(q, pagina).subscribe({
+          next: (p) => {
+            tabla.pagina = p;
+            tabla.cargando = false;
+            this.cdr.markForCheck();
+          },
+          error: (e) => {
+            tabla.cargando = false;
+            this.error = mensajeError(e, 'No se pudo cargar una tabla del reporte.');
+            this.cdr.markForCheck();
+          },
+        });
+      },
+    };
+    return tabla;
   }
 
   porcentajeDisponible(r: Reporte): number {

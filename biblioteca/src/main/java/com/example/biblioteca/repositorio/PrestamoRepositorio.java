@@ -20,6 +20,15 @@ public interface PrestamoRepositorio extends JpaRepository<Prestamo, Long> {
     @Query("select p from Prestamo p where p.lector.id = :lectorId order by p.id desc")
     List<Prestamo> buscarPorLector(@Param("lectorId") Long lectorId);
 
+    /** Historial paginado del lector: préstamos en las etapas indicadas, con búsqueda por título. */
+    @Query(value = "select p from Prestamo p where p.lector.id = :lectorId and p.etapa in :etapas "
+            + "and (:q = '' or lower(p.libro.titulo) like :q)",
+            countQuery = "select count(p) from Prestamo p where p.lector.id = :lectorId and p.etapa in :etapas "
+            + "and (:q = '' or lower(p.libro.titulo) like :q)")
+    Page<Prestamo> historialDeLector(@Param("lectorId") Long lectorId,
+                                     @Param("etapas") Collection<Prestamo.Etapa> etapas,
+                                     @Param("q") String q, Pageable pagina);
+
     // ---- Reglas de préstamo ----
     long countByLectorIdAndEtapaIn(Long lectorId, Collection<Prestamo.Etapa> etapas);
 
@@ -90,6 +99,27 @@ public interface PrestamoRepositorio extends JpaRepository<Prestamo, Long> {
             + "com.example.biblioteca.modelo.Prestamo.Etapa.DEVUELTO) "
             + "group by p.libro.id, p.libro.titulo order by count(p) desc")
     List<Object[]> masPrestados(Pageable limite);
+
+    // ---- Tablas paginadas de reportes ----
+    /** Búsqueda en el título del libro o en nombres, apellidos, código o DNI del lector. */
+    String FILTRO_REPORTE = "(:q = '' or lower(p.libro.titulo) like :q "
+            + "  or lower(p.lector.nombres) like :q or lower(p.lector.apellidos) like :q "
+            + "  or lower(p.lector.codigo) like :q or coalesce(p.lector.dni, '') like :q)";
+    String VENCIDO = "p.etapa = com.example.biblioteca.modelo.Prestamo.Etapa.ACTIVO and p.fechaEstimada < :hoy";
+    String MULTA_PENDIENTE = "p.multa > 0 and (p.multaPagada is null or p.multaPagada = false)";
+
+    @Query(value = "select p from Prestamo p where " + VENCIDO + " and " + FILTRO_REPORTE,
+            countQuery = "select count(p) from Prestamo p where " + VENCIDO + " and " + FILTRO_REPORTE)
+    Page<Prestamo> vencidos(@Param("q") String q, @Param("hoy") LocalDate hoy, Pageable pagina);
+
+    @Query(value = "select new com.example.biblioteca.dto.LectorDeudor(p.lector.id, p.lector.nombres, p.lector.apellidos, "
+            + "p.lector.codigo, p.lector.correo, sum(p.multa), count(p)) "
+            + "from Prestamo p where " + MULTA_PENDIENTE + " and " + FILTRO_REPORTE + " "
+            + "group by p.lector.id, p.lector.nombres, p.lector.apellidos, p.lector.codigo, p.lector.correo "
+            + "order by sum(p.multa) desc, p.lector.id",
+            countQuery = "select count(distinct p.lector.id) from Prestamo p where " + MULTA_PENDIENTE
+            + " and " + FILTRO_REPORTE)
+    Page<LectorDeudor> deudores(@Param("q") String q, Pageable pagina);
 
     @Query("select new com.example.biblioteca.dto.LectorDeudor(p.lector.id, p.lector.nombres, p.lector.apellidos, "
             + "p.lector.codigo, p.lector.correo, sum(p.multa), count(p)) "

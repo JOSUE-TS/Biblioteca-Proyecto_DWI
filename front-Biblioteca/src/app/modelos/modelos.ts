@@ -179,3 +179,9 @@ export interface Reporte {
     prestamosConMulta: number;
   }[];
 }
+/** Fila de la tabla de préstamos vencidos (GET /reportes/vencidos). */
+export type PrestamoVencido = Reporte['vencidos'][number];
+/** Fila de la tabla de lectores con multas (GET /reportes/deudores). */
+export type LectorDeudor = Reporte['deudores'][number];
+/** Filtro de estado de GET /reservas/pagina. */
+export type FiltroReserva = 'ACTIVAS' | 'TODAS' | EstadoReserva;

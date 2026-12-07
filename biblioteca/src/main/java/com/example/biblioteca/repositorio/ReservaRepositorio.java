@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -43,6 +45,19 @@ public interface ReservaRepositorio extends JpaRepository<Reserva, Long> {
     @Query("select r from Reserva r where r.estado = com.example.biblioteca.modelo.Reserva.Estado.DISPONIBLE "
             + "and (:dni = '' or r.lector.dni = :dni) order by r.fechaLimite asc, r.id asc")
     List<Reserva> apartadas(@Param("dni") String dni);
+
+    /**
+     * Panel del administrador. q busca en el título del libro y en nombres, apellidos, código o DNI
+     * del lector; solo se devuelven las reservas cuyo estado está en "estados".
+     */
+    String FILTRO = "r.estado in :estados and (:q = '' or lower(r.libro.titulo) like :q "
+            + "  or lower(r.lector.nombres) like :q or lower(r.lector.apellidos) like :q "
+            + "  or lower(r.lector.codigo) like :q or coalesce(r.lector.dni, '') like :q)";
+
+    @Query(value = "select r from Reserva r where " + FILTRO,
+            countQuery = "select count(r) from Reserva r where " + FILTRO)
+    Page<Reserva> buscar(@Param("q") String q, @Param("estados") Collection<Reserva.Estado> estados,
+                         Pageable pagina);
 
     void deleteByLibroId(Long libroId);
 }

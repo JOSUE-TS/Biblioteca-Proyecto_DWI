@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
 import { formatoFecha, mensajeError, porVencer, soles, textoVence } from '../../../servicios/utilidades';
 import { Perfil, Prestamo, Reglas, Reserva } from '../../../modelos/modelos';
+import { PaginadorComponent } from '../../compartidos/paginador.component';
 
 @Component({
   selector: 'app-mis-prestamos',
@@ -115,7 +116,7 @@ import { Perfil, Prestamo, Reglas, Reserva } from '../../../modelos/modelos';
 
         <h2 class="section-title">Historial</h2>
         @if (!historial.length) {
-          <p class="empty small">Todavía no tienes préstamos terminados.</p>
+          <p class="empty small">{{ cargandoHistorial ? 'Cargando historial…' : 'Todavía no tienes préstamos terminados.' }}</p>
         } @else {
           <div class="loans">
             @for (p of historial; track p.id) {
@@ -149,6 +150,14 @@ import { Perfil, Prestamo, Reglas, Reserva } from '../../../modelos/modelos';
               </article>
             }
           </div>
+          <app-paginador
+            [pagina]="paginaHistorial"
+            [totalPaginas]="totalPaginasHistorial"
+            [total]="totalHistorial"
+            [tamano]="tamanoHistorial"
+            etiqueta="préstamos terminados"
+            (cambiar)="irAPaginaHistorial($event)"
+          />
         }
       }
     </section>
@@ -156,7 +165,7 @@ import { Perfil, Prestamo, Reglas, Reserva } from '../../../modelos/modelos';
   styles: [`
     :host{display:block}.page{max-width:1100px;margin:auto;padding:clamp(30px,5vw,64px)}header{display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid #bdb5a5;padding-bottom:25px;margin-bottom:28px}.eyebrow{font:600 13px 'DM Sans',sans-serif;letter-spacing:.16em;color:#a94730}h1{font:500 clamp(36px,5vw,56px)/1.1 'Shippori Mincho',Georgia,serif;margin:9px 0;color:#202723;letter-spacing:-.04em}header p,.book p{color:#686c66;font:16px 'DM Sans',sans-serif;margin:0}a{color:#a33620;text-decoration:none;font:600 15px 'DM Sans',sans-serif}.loans{display:grid;gap:12px}article{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:23px 25px;background:#fff;border:1px solid #ded8ca}article.late{border-left:3px solid #a94730}article.inactive{opacity:.65}.state{font:600 12px 'DM Sans',sans-serif;letter-spacing:.1em;color:#4d6848}.state.returned{color:#777}.state.overdue{color:#a94730}.state.ready{color:#2f5168}h2{font:500 22px 'Shippori Mincho',Georgia,serif;color:#202723;margin:8px 0 4px}.section-title{font-size:26px;margin:30px 0 14px}dl{display:flex;gap:32px;margin:0}dl div{min-width:120px}dt{font:13px 'DM Sans',sans-serif;color:#777}dd{font:15px 'DM Sans',sans-serif;color:#202723;margin:6px 0 0}dd.debt{color:#a94730;font-weight:600}.link{border:0;background:none;padding:0;color:#a33620;font:600 13px 'DM Sans',sans-serif;cursor:pointer}.empty{padding:52px 20px;text-align:center;background:#fff;border:1px dashed #d8d1c3;color:#686c66}.empty h2{margin-top:0}.empty.small{padding:20px}.hint{color:#686c66;font:15px 'DM Sans',sans-serif;margin:-6px 0 14px}article.pickup{border-left:3px solid #2f5168;background:#f4f8fb}article.soon{border-left:3px solid #c08a1e;background:#fffaf0}.state.soon{color:#9a6b0c}.aviso{margin-top:8px!important;color:#9a6b0c!important;font-weight:600!important;font-size:14px!important}dd.paid{color:#4d6848}.link[disabled]{opacity:.6;cursor:default}.error{background:#f6e7e2;padding:12px;color:#873d2c}.success{background:#e8eee3;padding:12px;color:#38543d}@media(max-width:650px){header,article{align-items:flex-start;flex-direction:column}dl{flex-wrap:wrap;gap:16px}}
   `],
-  imports: [RouterLink],
+  imports: [RouterLink, PaginadorComponent],
 })
 export class MisPrestamosComponent implements OnInit {
   private readonly api = inject(ApiService);
@@ -165,9 +174,15 @@ export class MisPrestamosComponent implements OnInit {
   readonly textoVence = textoVence;
   readonly formatoFecha = formatoFecha;
   prestamos: Prestamo[] = [];
-  /** Separados al cargar: por recoger, en curso y terminados (devueltos, cancelados o expirados). */
+  /** Por recoger y en curso salen de /prestamos/mios; el historial se pide paginado. */
   porRecoger: Prestamo[] = [];
   enCurso: Prestamo[] = [];
+  /** Página actual del historial (devueltos, cancelados o expirados). */
+  paginaHistorial = 0;
+  readonly tamanoHistorial = 10;
+  totalHistorial = 0;
+  totalPaginasHistorial = 0;
+  cargandoHistorial = false;
   cancelando: number | null = null;
   historial: Prestamo[] = [];
   renovando: number | null = null;
@@ -189,17 +204,41 @@ export class MisPrestamosComponent implements OnInit {
         this.prestamos = data;
         this.porRecoger = data.filter((p) => p.etapa === 'POR_RECOGER');
         this.enCurso = data.filter((p) => p.etapa === 'ACTIVO');
-        this.historial = data.filter((p) => p.etapa !== 'POR_RECOGER' && p.etapa !== 'ACTIVO');
         this.cargando = false;
         this.cdr.markForCheck();
       },
       error: (e) => { this.error = mensajeError(e, 'No se pudieron cargar tus préstamos.'); this.cargando = false; this.cdr.markForCheck(); },
     });
+    this.cargarHistorial();
     this.api.misReservas().subscribe({
       // Solo se muestran las activas y las cerradas en los últimos días para no llenar la pantalla.
       next: (data) => { this.reservas = data.filter((r) => r.activa).concat(data.filter((r) => !r.activa).slice(0, 3)); this.cdr.markForCheck(); },
     });
     this.api.perfil().subscribe({ next: (p) => { this.perfil = p; this.cdr.markForCheck(); } });
+  }
+
+  cargarHistorial(): void {
+    this.cargandoHistorial = true;
+    this.api.miHistorial({ pagina: this.paginaHistorial, tamano: this.tamanoHistorial }).subscribe({
+      next: (p) => {
+        this.historial = p.contenido;
+        this.totalHistorial = p.total;
+        this.totalPaginasHistorial = p.totalPaginas;
+        this.paginaHistorial = p.pagina;
+        this.cargandoHistorial = false;
+        this.cdr.markForCheck();
+      },
+      error: (e) => {
+        this.cargandoHistorial = false;
+        this.error = mensajeError(e, 'No se pudo cargar tu historial.');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  irAPaginaHistorial(p: number): void {
+    this.paginaHistorial = p;
+    this.cargarHistorial();
   }
 
   cancelar(r: Reserva): void {

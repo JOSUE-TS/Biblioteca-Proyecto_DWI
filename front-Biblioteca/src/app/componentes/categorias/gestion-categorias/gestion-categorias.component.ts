@@ -1,21 +1,29 @@
-import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
 import { Categoria } from '../../../modelos/modelos';
 import { mensajeError } from '../../../servicios/utilidades';
+import { PaginadorComponent } from '../../compartidos/paginador.component';
 
 @Component({
   selector: 'app-gestion-categorias',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, PaginadorComponent],
   templateUrl: './gestion-categorias.component.html',
   styleUrl: './gestion-categorias.component.scss',
 })
-export class GestionCategoriasComponent implements OnInit {
+export class GestionCategoriasComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   private readonly cdr = inject(ChangeDetectorRef);
+  /** Categorías de la página actual (búsqueda y paginación en el servidor). */
   categorias: Categoria[] = [];
+  busqueda = '';
+  pagina = 0;
+  readonly tamano = 10;
+  total = 0;
+  totalPaginas = 0;
+  private temporizador?: ReturnType<typeof setTimeout>;
   editando?: number;
   cargando = true;
   guardando = false;
@@ -30,11 +38,18 @@ export class GestionCategoriasComponent implements OnInit {
     this.cargar();
   }
 
+  ngOnDestroy(): void {
+    clearTimeout(this.temporizador);
+  }
+
   cargar(): void {
     this.cargando = true;
-    this.api.categorias().subscribe({
-      next: (categorias) => {
-        this.categorias = categorias;
+    this.api.categoriasPagina({ q: this.busqueda, pagina: this.pagina, tamano: this.tamano }).subscribe({
+      next: (p) => {
+        this.categorias = p.contenido;
+        this.total = p.total;
+        this.totalPaginas = p.totalPaginas;
+        this.pagina = p.pagina;
         this.cargando = false;
         this.cdr.markForCheck();
       },
@@ -44,6 +59,20 @@ export class GestionCategoriasComponent implements OnInit {
         this.cdr.markForCheck();
       },
     });
+  }
+
+  buscar(texto: string): void {
+    this.busqueda = texto;
+    clearTimeout(this.temporizador);
+    this.temporizador = setTimeout(() => {
+      this.pagina = 0;
+      this.cargar();
+    }, 300);
+  }
+
+  irAPagina(p: number): void {
+    this.pagina = p;
+    this.cargar();
   }
 
   editar(categoria: Categoria): void {
@@ -103,6 +132,7 @@ export class GestionCategoriasComponent implements OnInit {
       next: () => {
         this.mensaje = 'Categoría eliminada.';
         if (this.editando === categoria.id) this.cancelarEdicion();
+        if (this.categorias.length === 1 && this.pagina > 0) this.pagina--;
         this.cargar();
       },
       error: (e) => {

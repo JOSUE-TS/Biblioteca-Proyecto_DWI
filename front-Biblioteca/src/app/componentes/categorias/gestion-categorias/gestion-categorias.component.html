@@ -6,7 +6,7 @@
       <p>Organiza la colección para que los lectores encuentren sus temas de interés.</p>
     </div>
     <span class="category-count"
-      >{{ categorias.length }} {{ categorias.length === 1 ? 'categoría' : 'categorías' }}</span
+      >{{ total }} {{ total === 1 ? 'categoría' : 'categorías' }}</span
     >
   </header>
 
@@ -53,6 +53,14 @@
         <h2>Índice de materias</h2>
         <span>CATEGORÍAS DE LA COLECCIÓN</span>
       </div>
+      <input
+        class="category-search"
+        type="search"
+        placeholder="Buscar categoría"
+        aria-label="Buscar categoría"
+        [value]="busqueda"
+        (input)="buscar($any($event.target).value)"
+      />
       @if (cargando) {
         <p class="category-empty">Cargando categorías…</p>
       } @else if (categorias.length) {
@@ -68,6 +76,16 @@
             </div>
           </article>
         }
+        <app-paginador
+          [pagina]="pagina"
+          [totalPaginas]="totalPaginas"
+          [total]="total"
+          [tamano]="tamano"
+          etiqueta="categorías"
+          (cambiar)="irAPagina($event)"
+        />
+      } @else if (busqueda) {
+        <p class="category-empty">Ninguna categoría coincide con la búsqueda.</p>
       } @else {
         <p class="category-empty">
           Aún no hay categorías. Crea la primera para clasificar los libros.

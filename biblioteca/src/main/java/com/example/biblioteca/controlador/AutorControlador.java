@@ -1,5 +1,6 @@
 package com.example.biblioteca.controlador;
 
+import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.modelo.Autor;
 import com.example.biblioteca.servicio.AutorServicio;
 import jakarta.validation.Valid;
@@ -16,6 +17,14 @@ public class AutorControlador {
 
     @GetMapping
     public List<Autor> listar(@RequestParam(defaultValue = "") String q) { return servicio.listar(q); }
+
+    /** Listado paginado con búsqueda por nombre. GET /autores (sin paginar) se mantiene para el formulario de libro. */
+    @GetMapping("/pagina")
+    public Pagina<Autor> pagina(@RequestParam(defaultValue = "") String q,
+                                @RequestParam(defaultValue = "0") int pagina,
+                                @RequestParam(defaultValue = "10") int tamano) {
+        return servicio.buscar(q, pagina, tamano);
+    }
 
     @GetMapping("/{id}")
     public Autor obtener(@PathVariable Long id) { return servicio.obtener(id); }

@@ -49,8 +49,8 @@
     </button>
     <button role="tab" [class.active]="vista === 'reservas'" [attr.aria-selected]="vista === 'reservas'" (click)="vista = 'reservas'">
       Reservas
-      @if (reservas.length) {
-        <span class="count">{{ reservas.length }}</span>
+      @if (indicadores?.reservasActivas) {
+        <span class="count">{{ indicadores?.reservasActivas }}</span>
       }
     </button>
   </div>
@@ -284,6 +284,20 @@
       </div>
     }
   } @else {
+    <div class="filter-bar">
+      <input
+        type="search"
+        placeholder="Buscar por libro, lector, código o DNI"
+        aria-label="Buscar reservas"
+        [value]="busquedaReservas"
+        (input)="buscarReservas($any($event.target).value)"
+      />
+      <div class="filter-tabs" role="group" aria-label="Filtrar reservas por estado">
+        @for (f of filtrosReserva; track f.valor) {
+          <button type="button" [class.active]="estadoReservas === f.valor" (click)="filtrarReservas(f.valor)">{{ f.texto }}</button>
+        }
+      </div>
+    </div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -302,29 +316,32 @@
                 <strong>{{ r.libro.titulo }}</strong><small>{{ r.libro.autoresTexto }}</small>
               </td>
               <td>
-                <strong>{{ r.lector.nombreCompleto }}</strong><small>{{ r.lector.codigo }}</small>
+                <strong>{{ r.lector.nombreCompleto }}</strong
+                ><small>{{ r.lector.codigo }}@if (r.lector.dni) { · DNI {{ r.lector.dni }} }</small>
               </td>
               <td>{{ formatoFecha(r.fechaReserva) }}</td>
               <td>
-                @if (r.estado === 'DISPONIBLE') {
-                  <span class="status held">Ejemplar apartado hasta {{ formatoFecha(r.fechaLimite) }}</span>
-                } @else {
-                  <span class="status">En cola · puesto {{ r.posicion }}</span>
-                }
+                <span class="status" [class.held]="r.estado === 'DISPONIBLE'" [class.returned]="!r.activa">{{
+                  etiquetaReserva(r)
+                }}</span>
               </td>
               <td>
                 <div class="row-actions">
                   @if (r.estado === 'DISPONIBLE') {
                     <button class="return" (click)="abrirEntregaReserva(r)">Entregar</button>
                   }
-                  <button class="danger" (click)="cancelarReserva(r)">Cancelar</button>
+                  @if (r.activa) {
+                    <button class="danger" (click)="cancelarReserva(r)">Cancelar</button>
+                  }
                 </div>
               </td>
             </tr>
           } @empty {
             @if (!cargandoReservas) {
               <tr>
-                <td colspan="5" class="empty">No hay reservas activas.</td>
+                <td colspan="5" class="empty">
+                  {{ busquedaReservas || estadoReservas !== 'ACTIVAS' ? 'Ninguna reserva coincide con la búsqueda o el filtro.' : 'No hay reservas activas.' }}
+                </td>
               </tr>
             }
           }
@@ -334,6 +351,14 @@
         <div class="loading">Cargando reservas…</div>
       }
     </div>
+    <app-paginador
+      [pagina]="paginaReservas"
+      [totalPaginas]="totalPaginasReservas"
+      [total]="totalReservas"
+      [tamano]="tamano"
+      etiqueta="reservas"
+      (cambiar)="irAPaginaReservas($event)"
+    />
   }
 </section>
 

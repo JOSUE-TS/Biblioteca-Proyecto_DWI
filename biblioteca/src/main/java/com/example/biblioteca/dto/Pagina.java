@@ -13,6 +13,11 @@ public record Pagina<T>(List<T> contenido, int pagina, int tamano, long total, i
         return Math.min(Math.max(tamano, 1), TAMANO_MAXIMO);
     }
 
+    /** Texto de búsqueda como patrón LIKE en minúsculas ("%texto%"), o "" si no se busca nada. */
+    public static String patron(String texto) {
+        return texto == null || texto.isBlank() ? "" : "%" + texto.trim().toLowerCase(java.util.Locale.ROOT) + "%";
+    }
+
     public static <T> Pagina<T> de(Page<T> page) {
         return new Pagina<>(page.getContent(), page.getNumber(), page.getSize(),
                 page.getTotalElements(), page.getTotalPages());

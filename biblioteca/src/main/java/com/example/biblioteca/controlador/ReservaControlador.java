@@ -1,5 +1,6 @@
 package com.example.biblioteca.controlador;
 
+import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.modelo.Prestamo;
 import com.example.biblioteca.modelo.Reserva;
 import com.example.biblioteca.servicio.PrestamoServicio;
@@ -31,6 +32,18 @@ public class ReservaControlador {
     /** Reservas activas de toda la biblioteca (solo administrador). */
     @GetMapping
     public List<Reserva> listar() { return servicio.listarActivas(); }
+
+    /**
+     * Listado paginado del administrador. estado: ACTIVAS (por defecto), TODAS, PENDIENTE,
+     * DISPONIBLE, COMPLETADA, CANCELADA o EXPIRADA.
+     */
+    @GetMapping("/pagina")
+    public Pagina<Reserva> pagina(@RequestParam(defaultValue = "") String q,
+                                  @RequestParam(defaultValue = "ACTIVAS") String estado,
+                                  @RequestParam(defaultValue = "0") int pagina,
+                                  @RequestParam(defaultValue = "10") int tamano) {
+        return servicio.buscar(q, estado, pagina, tamano);
+    }
 
     @GetMapping("/mias")
     public List<Reserva> mias(Authentication auth) {

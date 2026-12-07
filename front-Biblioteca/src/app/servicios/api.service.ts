@@ -4,12 +4,15 @@ import {
   Autor,
   Categoria,
   EstadoLector,
+  FiltroReserva,
+  LectorDeudor,
   Lector,
   Libro,
   Pagina,
   Perfil,
   PorEntregar,
   Prestamo,
+  PrestamoVencido,
   Reglas,
   Reporte,
   Reserva,
@@ -27,6 +30,18 @@ export interface DatosCuenta {
   clave?: string;
   rol: 'ADMIN' | 'LECTOR';
   dniLector?: string | null;
+}
+/** Parámetros comunes de los listados paginados. */
+export interface FiltroPagina {
+  q?: string;
+  pagina?: number;
+  tamano?: number;
+}
+function paramsPagina(filtro: FiltroPagina): HttpParams {
+  return new HttpParams()
+    .set('q', filtro.q ?? '')
+    .set('pagina', filtro.pagina ?? 0)
+    .set('tamano', filtro.tamano ?? 10);
 }
 export type DatosLector = Pick<Lector, 'nombres' | 'apellidos' | 'dni' | 'telefono' | 'correo'>;
 
@@ -91,6 +106,10 @@ export class ApiService {
   categorias() {
     return this.http.get<Categoria[]>(`${this.base}/categorias`);
   }
+  /** Listado paginado con búsqueda por nombre (GET /categorias sigue sin paginar para los selectores). */
+  categoriasPagina(filtro: FiltroPagina) {
+    return this.http.get<Pagina<Categoria>>(`${this.base}/categorias/pagina`, { params: paramsPagina(filtro) });
+  }
   guardarCategoria(categoria: Pick<Categoria, 'nombre' | 'descripcion'>, id?: number) {
     return id
       ? this.http.put<Categoria>(`${this.base}/categorias/${id}`, categoria)
@@ -103,6 +122,10 @@ export class ApiService {
   // ---- Autores ----
   autores(q = '') {
     return this.http.get<Autor[]>(`${this.base}/autores`, { params: new HttpParams().set('q', q) });
+  }
+  /** Listado paginado con búsqueda por nombre (GET /autores sigue sin paginar para el formulario de libro). */
+  autoresPagina(filtro: FiltroPagina) {
+    return this.http.get<Pagina<Autor>>(`${this.base}/autores/pagina`, { params: paramsPagina(filtro) });
   }
   guardarAutor(autor: Pick<Autor, 'nombre'>, id?: number) {
     return id
@@ -152,6 +175,12 @@ export class ApiService {
   }
   misPrestamos() {
     return this.http.get<Prestamo[]>(`${this.base}/prestamos/mios`);
+  }
+  /** Historial paginado del lector: devueltos, cancelados y expirados. */
+  miHistorial(filtro: FiltroPagina) {
+    return this.http.get<Pagina<Prestamo>>(`${this.base}/prestamos/mios/historial`, {
+      params: paramsPagina(filtro),
+    });
   }
   /** Pedido web: queda POR_RECOGER; el plazo de días empieza al recogerlo en mostrador. */
   solicitarPrestamo(data: { libroId: number; diasPrestamo: number; observacion?: string }) {
@@ -205,6 +234,12 @@ export class ApiService {
   reservas() {
     return this.http.get<Reserva[]>(`${this.base}/reservas`);
   }
+  /** Listado paginado del administrador, con búsqueda por libro, lector o DNI. */
+  reservasPagina(filtro: FiltroPagina & { estado?: FiltroReserva }) {
+    return this.http.get<Pagina<Reserva>>(`${this.base}/reservas/pagina`, {
+      params: paramsPagina(filtro).set('estado', filtro.estado ?? 'ACTIVAS'),
+    });
+  }
   misReservas() {
     return this.http.get<Reserva[]>(`${this.base}/reservas/mias`);
   }
@@ -247,5 +282,15 @@ export class ApiService {
   }
   reporte() {
     return this.http.get<Reporte>(`${this.base}/reportes`);
+  }
+  reporteVencidos(filtro: FiltroPagina) {
+    return this.http.get<Pagina<PrestamoVencido>>(`${this.base}/reportes/vencidos`, {
+      params: paramsPagina(filtro),
+    });
+  }
+  reporteDeudores(filtro: FiltroPagina) {
+    return this.http.get<Pagina<LectorDeudor>>(`${this.base}/reportes/deudores`, {
+      params: paramsPagina(filtro),
+    });
   }
 }

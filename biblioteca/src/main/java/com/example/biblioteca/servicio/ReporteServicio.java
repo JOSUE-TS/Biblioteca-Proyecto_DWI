@@ -1,6 +1,8 @@
 package com.example.biblioteca.servicio;
 
+import com.example.biblioteca.dto.LectorDeudor;
 import com.example.biblioteca.dto.LibroRanking;
+import com.example.biblioteca.dto.Pagina;
 import com.example.biblioteca.dto.Reporte;
 import com.example.biblioteca.dto.ResumenCatalogo;
 import com.example.biblioteca.modelo.Libro;
@@ -17,6 +19,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,18 +65,38 @@ public class ReporteServicio {
         List<Reporte.PrestamoVencido> vencidos = prestamos
                 .findByEtapaAndFechaEstimadaBeforeOrderByFechaEstimadaAsc(Prestamo.Etapa.ACTIVO, hoy)
                 .stream()
-                .map(p -> new Reporte.PrestamoVencido(
-                        p.getId(),
-                        p.getLibro().getTitulo(),
-                        p.getLector().getNombreCompleto(),
-                        p.getLector().getCodigo(),
-                        p.getLector().getCorreo(),
-                        p.getFechaEstimada(),
-                        p.getDiasRetraso(),
-                        reglas.multaPara(p.getDiasRetraso())))
+                .map(this::vencido)
                 .toList();
 
         return new Reporte(indicadores, masPrestados(), vencidos, prestamos.deudores());
+    }
+
+    /** Préstamos vencidos paginados (el más atrasado primero), con búsqueda por libro, lector o DNI. */
+    @Transactional(readOnly = true)
+    public Pagina<Reporte.PrestamoVencido> vencidos(String texto, int pagina, int tamano) {
+        var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano),
+                Sort.by("fechaEstimada", "id"));
+        return Pagina.de(prestamos.vencidos(Pagina.patron(texto), LocalDate.now(), orden).map(this::vencido));
+    }
+
+    /** Lectores con multas pendientes paginados (mayor deuda primero), con búsqueda por libro, lector o DNI. */
+    @Transactional(readOnly = true)
+    public Pagina<LectorDeudor> deudores(String texto, int pagina, int tamano) {
+        // El orden lo fija la consulta (agrupada por lector).
+        var orden = PageRequest.of(Math.max(pagina, 0), Pagina.tamanoValido(tamano));
+        return Pagina.de(prestamos.deudores(Pagina.patron(texto), orden));
+    }
+
+    private Reporte.PrestamoVencido vencido(Prestamo p) {
+        return new Reporte.PrestamoVencido(
+                p.getId(),
+                p.getLibro().getTitulo(),
+                p.getLector().getNombreCompleto(),
+                p.getLector().getCodigo(),
+                p.getLector().getCorreo(),
+                p.getFechaEstimada(),
+                p.getDiasRetraso(),
+                reglas.multaPara(p.getDiasRetraso()));
     }
 
     /** Los 5 libros más prestados, con sus autores como texto ("A, B"). */
